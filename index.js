@@ -5,6 +5,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -40,14 +41,13 @@ const client = new Client({
   ]
 });
 
-// ORIGINAL IMAGES - DO NOT CHANGE
+// ORIGINAL IMAGES
 const LOGO = "https://cdn.discordapp.com/attachments/1072710235023736913/1473375262199513250/alpha_roleplay.png.webp?ex=6b1253e4&is=6b110264&hm=5397cbb3a4bf50a4d2d5c92402bf21e433122a9eaf4294ac5bf95107e4c42b37&";
 
 const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/1578077994143064115/alpha-ticket-banner.png?ex=6b12e329&is=6b1191a9&hm=cfbd4ed8f266c7aece9d07b4d3f07167ca7131eceb5033253d44f961ca01cbca&";
 
 const PURPLE = "#9B59B6";
 
-// SERVER IDS
 const STAFF_ROLE_ID = "1572779885813043221";
 const VOICE_CHANNEL_ID = "1572779988543996066";
 
@@ -85,6 +85,37 @@ const categories = {
   }
 };
 
+// GANG QUESTIONS
+const gangQuestions = [
+  {
+    name: "Name RP",
+    question: "شنو هو الاسم ديال الشخصية ديالك فـ RP؟"
+  },
+  {
+    name: "Age IRL",
+    question: "شحال فعمرك فالحياة الواقعية؟"
+  },
+  {
+    name: "Name Gang",
+    question: "شنو هو الاسم اللي بغيتي تعطي للعصابة ديالك؟"
+  },
+  {
+    name: "Members +4",
+    question: "شحال من واحد غادي يكون معاك فالعصابة؟ (خاص على الأقل 4 أعضاء)"
+  },
+  {
+    name: "Color Bandana",
+    question: "شنو هو اللون اللي بغيتي يكون خاص بالعصابة ديالك؟"
+  },
+  {
+    name: "Story Gang",
+    question: "عطينا القصة ديال العصابة ديالك، كيفاش تأسسات وشنو الهدف ديالها؟"
+  }
+];
+
+// ACTIVE GANG APPLICATIONS
+const gangSessions = new Map();
+
 // ROLEPLAY RULES
 const rules = [
   {
@@ -93,59 +124,59 @@ const rules = [
   },
   {
     name: "2. Power Gaming",
-    text: "القيام بأفعال غير منطقية أو مستحيلة في الحياة الواقعية، مثل القفز من مكان مرتفع دون ضرر، أو التعرض لحادث والاستمرار دون ألم، أو الهروب من شخص يوجه سلاحاً نحوك."
+    text: "القيام بأفعال غير منطقية أو مستحيلة في الحياة الواقعية."
   },
   {
     name: "3. Meta Gaming",
-    text: "الحصول على معلومات خارج اللعبة (Discord أو البث المباشر...) واستعمالها داخل الرول بلاي. كما يمنع التعرف على شخص من صوته أو ملابسه دون أن يعرّف بنفسه."
+    text: "الحصول على معلومات خارج اللعبة واستعمالها داخل الرول بلاي."
   },
   {
     name: "4. Mass RP",
-    text: "يجب أن تتصرف وكأن المدينة تحتوي على أكثر من مليوني ساكن، وينطبق ذلك على مراكز الشرطة والمستشفيات والشركات العامة والخاصة."
+    text: "يجب أن تتصرف وكأن المدينة تحتوي على أكثر من مليوني ساكن."
   },
   {
     name: "5. Mix RP",
-    text: "عدم الخلط بين حياتك الحقيقية وحياة شخصيتك داخل اللعبة. كل شخصية لها حياة مستقلة داخل المدينة."
+    text: "عدم الخلط بين حياتك الحقيقية وحياة شخصيتك داخل اللعبة."
   },
   {
     name: "6. Troll",
-    text: "استفزاز اللاعبين عمداً بهدف إزعاجهم أو افتعال المشاكل."
+    text: "استفزاز اللاعبين عمداً بهدف إزعاجهم."
   },
   {
     name: "7. Force RP",
-    text: "إجبار لاعب آخر على قبول سيناريو أو شروط دون إعطائه فرصة للرد أو التفاعل."
+    text: "إجبار لاعب آخر على قبول سيناريو أو شروط دون إعطائه فرصة للرد."
   },
   {
     name: "8. Car Kill (VDM)",
-    text: "قتل اللاعبين باستخدام المركبة عمداً سواء كان بسبب أو بدون سبب."
+    text: "قتل اللاعبين باستخدام المركبة عمداً."
   },
   {
     name: "9. Free Kill (RDM)",
-    text: "قتل لاعب دون سبب منطقي أو دون سيناريو رول بلاي واضح."
+    text: "قتل لاعب دون سبب منطقي."
   },
   {
     name: "10. Revenge Kill",
-    text: "الانتقام من شخص قام بقتلك سابقاً بعد عودتك للحياة."
+    text: "الانتقام من شخص قام بقتلك سابقاً."
   },
   {
     name: "11. Fear RP",
-    text: "يجب أن تخاف على حياة شخصيتك عندما تكون مهددة بسلاح أو في موقف خطر."
+    text: "يجب أن تخاف على حياة شخصيتك عندما تكون مهددة."
   },
   {
     name: "12. Win RP",
-    text: "محاولة الفوز دائماً وعدم تقبل الخسارة أو استخدام طرق غير عادلة للفوز."
+    text: "محاولة الفوز دائماً وعدم تقبل الخسارة."
   },
   {
     name: "13. Fuir le RP (ALT-F4)",
-    text: "الخروج من السيرفر عمداً للهروب من سيناريو جارٍ. في حالة الانقطاع يجب العودة فوراً لإكمال السيناريو."
+    text: "الخروج من السيرفر عمداً للهروب من سيناريو."
   },
   {
     name: "14. Back To SafeZone",
-    text: "الذهاب إلى منطقة آمنة للهروب من سيناريو جارٍ."
+    text: "الذهاب إلى منطقة آمنة للهروب من سيناريو."
   },
   {
     name: "15. Back To RedZone",
-    text: "الهروب إلى منطقة العصابات أثناء مطاردة الشرطة أو اللاعبين."
+    text: "الهروب إلى منطقة العصابات أثناء المطاردة."
   },
   {
     name: "16. Bunny Jump",
@@ -157,23 +188,23 @@ const rules = [
   },
   {
     name: "18. New Life Rule (NLR)",
-    text: "عند دخولك في غيبوبة يجب نسيان الأحداث التي وقعت قبلها لمدة 10-15 دقيقة."
+    text: "عند دخولك في غيبوبة يجب نسيان الأحداث السابقة لمدة 10-15 دقيقة."
   },
   {
     name: "19. Raccourci RP",
-    text: "اختصار السيناريو أو تخطي مراحل القصة بشكل غير منطقي."
+    text: "اختصار السيناريو أو تخطي مراحل القصة."
   },
   {
     name: "20. Talk HRP",
-    text: "التحدث خارج الرول بلاي أثناء السيناريو أو استعمال مصطلحات خارج RP."
+    text: "التحدث خارج الرول بلاي أثناء السيناريو."
   },
   {
     name: "21. Safe Zone",
-    text: "يمنع القتل أو الاختطاف داخل المناطق الآمنة مثل المستشفى والوظائف القانونية والشركات."
+    text: "يمنع القتل أو الاختطاف داخل المناطق الآمنة."
   },
   {
     name: "22. Mort RP",
-    text: "عند صدور Mort RP من الإدارة يتم حذف الشخصية بالكامل وحذف الممتلكات وإنشاء شخصية جديدة بذاكرة جديدة."
+    text: "عند صدور Mort RP من الإدارة يتم حذف الشخصية بالكامل."
   },
   {
     name: "23. Discord During RP",
@@ -181,15 +212,11 @@ const rules = [
   }
 ];
 
-// CHECK SERVER OWNER OR TICKET TEAM
+// STAFF CHECK
 function isStaff(interaction) {
-  if (!interaction.guild || !interaction.user) {
-    return false;
-  }
+  if (!interaction.guild || !interaction.user) return false;
 
-  if (interaction.user.id === interaction.guild.ownerId) {
-    return true;
-  }
+  if (interaction.user.id === interaction.guild.ownerId) return true;
 
   const member = interaction.member;
 
@@ -202,6 +229,22 @@ function isStaff(interaction) {
   }
 
   return false;
+}
+
+// CREATE TICKET BUTTONS
+function ticketButtons() {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("claim")
+      .setLabel("Claim")
+      .setEmoji("🙋")
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId("close")
+      .setLabel("Close")
+      .setEmoji("🔒")
+      .setStyle(ButtonStyle.Danger)
+  );
 }
 
 // SLASH COMMANDS
@@ -234,20 +277,14 @@ const commands = [
         .setDescription("Image URL"))
 ].map(c => c.toJSON());
 
-// JOIN VOICE CHANNEL
+// VOICE CONNECTION
 async function connectToVoice() {
   try {
     const guild = await client.guilds.fetch(process.env.GUILD_ID);
-
     const channel = await guild.channels.fetch(VOICE_CHANNEL_ID);
 
-    if (!channel) {
-      console.error("Voice channel not found. Check VOICE_CHANNEL_ID.");
-      return;
-    }
-
-    if (channel.type !== ChannelType.GuildVoice) {
-      console.error("The configured channel is not a normal voice channel.");
+    if (!channel || channel.type !== ChannelType.GuildVoice) {
+      console.error("Voice channel not found or invalid.");
       return;
     }
 
@@ -263,11 +300,7 @@ async function connectToVoice() {
       console.error("Voice connection error:", error);
     });
 
-    await entersState(
-      connection,
-      VoiceConnectionStatus.Ready,
-      30000
-    );
+    await entersState(connection, VoiceConnectionStatus.Ready, 30000);
 
     console.log("🌙 ALPHA SYSTEMS JOINED VOICE CHANNEL!");
   } catch (error) {
@@ -279,7 +312,6 @@ async function connectToVoice() {
 client.once("ready", async () => {
   console.log(`ALPHA SYSTEMS ONLINE: ${client.user.tag}`);
 
-  // BOT STATUS
   client.user.setPresence({
     activities: [
       {
@@ -290,14 +322,12 @@ client.once("ready", async () => {
     status: "online"
   });
 
-  // REGISTER SLASH COMMANDS
   try {
     if (!process.env.GUILD_ID) {
       throw new Error("GUILD_ID is missing from .env");
     }
 
-    const rest = new REST({ version: "10" })
-      .setToken(process.env.TOKEN);
+    const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
 
     await rest.put(
       Routes.applicationGuildCommands(
@@ -312,34 +342,114 @@ client.once("ready", async () => {
     console.error("Registration error:", error);
   }
 
-  // CONNECT TO VOICE
   await connectToVoice();
 });
 
-// AUTOMATIC REPLIES - WHOLE SERVER
+// MESSAGE CREATE
 client.on("messageCreate", async message => {
   try {
     if (message.author.bot || !message.guild) return;
 
+    // GANG APPLICATION
+    const session = gangSessions.get(message.channel.id);
+
+    if (session) {
+      if (message.author.id !== session.userId) return;
+
+      const answer = message.content.trim();
+
+      if (!answer) return;
+
+      if (answer.length > 1000) {
+        return message.reply("❌ الجواب طويل بزاف، حاول تختصره.");
+      }
+
+      // MEMBERS VALIDATION
+      if (session.step === 3) {
+        const memberCount = answer.match(/\d+/);
+
+        if (!memberCount || Number(memberCount[0]) < 4) {
+          return message.reply(
+            "❌ خاص العصابة يكون فيها على الأقل 4 أعضاء. عاود جاوب."
+          );
+        }
+      }
+
+      session.answers.push(answer);
+      session.step++;
+
+      // NEXT QUESTION
+      if (session.step < gangQuestions.length) {
+        const question = gangQuestions[session.step];
+
+        const embed = new EmbedBuilder()
+          .setColor(PURPLE)
+          .setTitle(`${session.step + 1}/6 • ${question.name}`)
+          .setDescription(question.question)
+          .setFooter({
+            text: "ALPHA SYSTEMS • GANG CREATION"
+          });
+
+        return message.channel.send({ embeds: [embed] });
+      }
+
+      // COMPLETED APPLICATION
+      const summary = new EmbedBuilder()
+        .setColor(PURPLE)
+        .setTitle("💀 GANG CREATION APPLICATION")
+        .setDescription("تم تسجيل طلب إنشاء العصابة بنجاح!")
+        .setThumbnail(LOGO)
+        .addFields(
+          ...gangQuestions.map((question, index) => ({
+            name: question.name,
+            value: session.answers[index] || "Not provided",
+            inline: false
+          })),
+          {
+            name: "Application Status",
+            value: "🟡 Pending Review",
+            inline: false
+          },
+          {
+            name: "Applicant",
+            value: `<@${session.userId}>`,
+            inline: false
+          }
+        )
+        .setFooter({
+          text: "ALPHA SYSTEMS • GANG MANAGEMENT"
+        })
+        .setTimestamp();
+
+      const staffRole = await message.guild.roles
+        .fetch(STAFF_ROLE_ID)
+        .catch(() => null);
+
+      await message.channel.send({
+        content: staffRole ? `<@&${staffRole.id}>` : "Gang Management Team",
+        embeds: [summary],
+        components: [ticketButtons()],
+        allowedMentions: {
+          roles: staffRole ? [staffRole.id] : []
+        }
+      });
+
+      await message.channel.send(
+        "✅ شكراً ليك! تسجلات جميع المعلومات ديالك. تسنى حتى يراجع Gang Management Team الطلب ديالك."
+      );
+
+      gangSessions.delete(message.channel.id);
+      return;
+    }
+
+    // AUTOMATIC REPLIES
     const content = message.content.toLowerCase();
 
     const replies = [
-      {
-        keyword: "tchino",
-        response: "jawn everyday"
-      },
-      {
-        keyword: "lite",
-        response: "KIT5ara ltichino ma ladimns"
-      },
-      {
-        keyword: "konan",
-        response: "ba9i mtl9o leh wify"
-      },
-      {
-        keyword: "monsif",
-        response: "5lato sahbto"
-      }
+      { keyword: "tchino", response: "jawn everyday" },
+      { keyword: "lite", response: "KIT5ara ltichino ma ladimns" },
+      { keyword: "konan", response: "ba9i mtl9o leh wify" },
+      { keyword: "monsif", response: "5lato sahbto" }
     ];
 
     const match = replies.find(item => {
@@ -354,23 +464,19 @@ client.on("messageCreate", async message => {
     if (match) {
       await message.reply({
         content: match.response,
-        allowedMentions: {
-          repliedUser: false
-        }
+        allowedMentions: { repliedUser: false }
       });
     }
   } catch (error) {
-    console.error("AUTO REPLY ERROR:", error);
+    console.error("MESSAGE ERROR:", error);
   }
 });
 
 // INTERACTIONS
 client.on("interactionCreate", async interaction => {
   try {
-
     // SLASH COMMANDS
     if (interaction.isChatInputCommand()) {
-
       if (!isStaff(interaction)) {
         return interaction.reply({
           content: "❌ Only Ticket Team can use this command.",
@@ -400,6 +506,8 @@ client.on("interactionCreate", async interaction => {
             "Report a staff member.\n\n" +
             "💎 **DONATE**\n" +
             "Support our community.\n\n" +
+            "💀 **GANG CREATION**\n" +
+            "طلب إنشاء عصابة جديدة.\n\n" +
             "━━━━━━━━━━━━━━━━━━━━\n\n" +
             "Select a category below to create your ticket."
           )
@@ -418,15 +526,20 @@ client.on("interactionCreate", async interaction => {
               .setStyle(ButtonStyle.Secondary)
         );
 
-        const row1 = new ActionRowBuilder()
-          .addComponents(buttons.slice(0, 3));
+        const row1 = new ActionRowBuilder().addComponents(buttons.slice(0, 3));
+        const row2 = new ActionRowBuilder().addComponents(buttons.slice(3, 6));
 
-        const row2 = new ActionRowBuilder()
-          .addComponents(buttons.slice(3, 6));
+        const row3 = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId("gang:create")
+            .setLabel("GANG CREATION")
+            .setEmoji("💀")
+            .setStyle(ButtonStyle.Danger)
+        );
 
         await interaction.channel.send({
           embeds: [embed],
-          components: [row1, row2]
+          components: [row1, row2, row3]
         });
 
         return interaction.reply({
@@ -435,7 +548,7 @@ client.on("interactionCreate", async interaction => {
         });
       }
 
-      // ROLEPLAY RULES PANEL
+      // RULES PANEL
       if (interaction.commandName === "rules-panel") {
         await interaction.deferReply({ ephemeral: true });
 
@@ -452,9 +565,7 @@ client.on("interactionCreate", async interaction => {
 
           const embed = new EmbedBuilder()
             .setColor(PURPLE)
-            .setTitle(
-              `📖 ALPHA ROLEPLAY | ROLEPLAY RULES ${i + 1}/3`
-            )
+            .setTitle(`📖 ALPHA ROLEPLAY | ROLEPLAY RULES ${i + 1}/3`)
             .setDescription(description)
             .setThumbnail(LOGO)
             .setFooter({
@@ -462,9 +573,7 @@ client.on("interactionCreate", async interaction => {
             })
             .setTimestamp();
 
-          await interaction.channel.send({
-            embeds: [embed]
-          });
+          await interaction.channel.send({ embeds: [embed] });
         }
 
         return interaction.editReply(
@@ -475,13 +584,10 @@ client.on("interactionCreate", async interaction => {
       // CUSTOM EMBED
       if (interaction.commandName === "embed-message") {
         const title = interaction.options.getString("title");
-        const description =
-          interaction.options.getString("description");
-        const image =
-          interaction.options.getString("image");
+        const description = interaction.options.getString("description");
+        const image = interaction.options.getString("image");
         const channel =
-          interaction.options.getChannel("channel") ||
-          interaction.channel;
+          interaction.options.getChannel("channel") || interaction.channel;
 
         const embed = new EmbedBuilder()
           .setColor(PURPLE)
@@ -501,7 +607,128 @@ client.on("interactionCreate", async interaction => {
       }
     }
 
-    // OPEN TICKET FORM
+    // GANG CREATION BUTTON
+    if (
+      interaction.isButton() &&
+      interaction.customId === "gang:create"
+    ) {
+      await interaction.deferReply({ ephemeral: true });
+
+      const existing = interaction.guild.channels.cache.find(
+        c =>
+          c.type === ChannelType.GuildText &&
+          c.topic?.includes(`ticket-owner:${interaction.user.id}`)
+      );
+
+      if (existing) {
+        return interaction.editReply(
+          `❌ عندك تيكت مفتوح من قبل: ${existing}`
+        );
+      }
+
+      const ticketMember = await interaction.guild.members
+        .fetch(interaction.user.id)
+        .catch(() => null);
+
+      if (!ticketMember) {
+        return interaction.editReply(
+          "❌ ما قدرناش نلقاو الحساب ديالك."
+        );
+      }
+
+      const staffRole = await interaction.guild.roles
+        .fetch(STAFF_ROLE_ID)
+        .catch(() => null);
+
+      if (!staffRole) {
+        return interaction.editReply(
+          "❌ Ticket Team role not found."
+        );
+      }
+
+      const options = {
+        name: `gang-${interaction.user.username}`
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, "-")
+          .slice(0, 90),
+
+        type: ChannelType.GuildText,
+
+        topic: `ticket-owner:${interaction.user.id} | gang`,
+
+        permissionOverwrites: [
+          {
+            id: interaction.guild.roles.everyone,
+            deny: [PermissionFlagsBits.ViewChannel]
+          },
+          {
+            id: ticketMember,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.AttachFiles
+            ]
+          },
+          {
+            id: staffRole,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.AttachFiles,
+              PermissionFlagsBits.ManageMessages
+            ]
+          }
+        ]
+      };
+
+      if (process.env.TICKET_CATEGORY_ID) {
+        options.parent = process.env.TICKET_CATEGORY_ID;
+      }
+
+      const channel = await interaction.guild.channels.create(options);
+
+      gangSessions.set(channel.id, {
+        userId: interaction.user.id,
+        answers: [],
+        step: 0
+      });
+
+      const welcome = new EmbedBuilder()
+        .setColor(PURPLE)
+        .setTitle("💀 GANG CREATION")
+        .setThumbnail(LOGO)
+        .setDescription(
+          `مرحبا ${interaction.user}!\n\n` +
+          "باش تقدم طلب إنشاء العصابة ديالك، جاوب على الأسئلة واحد بواحد.\n\n" +
+          "⚠️ جاوب على كل سؤال باش ندوزو للسؤال الموالي."
+        )
+        .setFooter({
+          text: "ALPHA SYSTEMS • GANG MANAGEMENT"
+        })
+        .setTimestamp();
+
+      await channel.send({
+        content: `${interaction.user}`,
+        embeds: [welcome]
+      });
+
+      await channel.send({
+        embeds: [
+          new EmbedBuilder()
+            .setColor(PURPLE)
+            .setTitle(`1/6 • ${gangQuestions[0].name}`)
+            .setDescription(gangQuestions[0].question)
+        ]
+      });
+
+      return interaction.editReply(
+        `✅ تيكت Gang Creation ديالك تصايب: ${channel}`
+      );
+    }
+
+    // OPEN NORMAL TICKET FORM
     if (
       interaction.isButton() &&
       interaction.customId.startsWith("ticket:")
@@ -539,7 +766,7 @@ client.on("interactionCreate", async interaction => {
       return interaction.showModal(modal);
     }
 
-    // CREATE TICKET
+    // CREATE NORMAL TICKET
     if (
       interaction.isModalSubmit() &&
       interaction.customId.startsWith("form:")
@@ -563,7 +790,6 @@ client.on("interactionCreate", async interaction => {
         );
       }
 
-      // CHECK EXISTING TICKET
       const existing = interaction.guild.channels.cache.find(
         c =>
           c.type === ChannelType.GuildText &&
@@ -576,64 +802,56 @@ client.on("interactionCreate", async interaction => {
         );
       }
 
-      const answer =
-        interaction.fields.getTextInputValue("answer");
-
+      const answer = interaction.fields.getTextInputValue("answer");
       const evidence =
         interaction.fields.getTextInputValue("evidence") ||
         "No evidence provided";
 
-      // FETCH TICKET TEAM ROLE
       const staffRole = await interaction.guild.roles
         .fetch(STAFF_ROLE_ID)
         .catch(() => null);
 
       if (!staffRole) {
-        console.error(
-          "Ticket Team role not found:",
-          STAFF_ROLE_ID
-        );
-
         return interaction.editReply(
-          "❌ Ticket Team role was not found in this server. Check the Role ID."
+          "❌ Ticket Team role not found."
         );
       }
-
-      // PRIVATE TICKET PERMISSIONS
-      const overwrites = [
-        {
-          id: interaction.guild.roles.everyone,
-          deny: [PermissionFlagsBits.ViewChannel]
-        },
-        {
-          id: ticketMember,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.AttachFiles
-          ]
-        },
-        {
-          id: staffRole,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.AttachFiles,
-            PermissionFlagsBits.ManageMessages
-          ]
-        }
-      ];
 
       const options = {
         name: `${id}-${interaction.user.username}`
           .toLowerCase()
           .replace(/[^a-z0-9-]/g, "-")
           .slice(0, 90),
+
         type: ChannelType.GuildText,
+
         topic: `ticket-owner:${interaction.user.id} | ${id}`,
-        permissionOverwrites: overwrites
+
+        permissionOverwrites: [
+          {
+            id: interaction.guild.roles.everyone,
+            deny: [PermissionFlagsBits.ViewChannel]
+          },
+          {
+            id: ticketMember,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.AttachFiles
+            ]
+          },
+          {
+            id: staffRole,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ReadMessageHistory,
+              PermissionFlagsBits.AttachFiles,
+              PermissionFlagsBits.ManageMessages
+            ]
+          }
+        ]
       };
 
       if (process.env.TICKET_CATEGORY_ID) {
@@ -656,25 +874,10 @@ client.on("interactionCreate", async interaction => {
         .setFooter({ text: "ALPHA SYSTEMS SUPPORT" })
         .setTimestamp();
 
-      const buttons = new ActionRowBuilder()
-        .addComponents(
-          new ButtonBuilder()
-            .setCustomId("claim")
-            .setLabel("Claim")
-            .setEmoji("🙋")
-            .setStyle(ButtonStyle.Primary),
-
-          new ButtonBuilder()
-            .setCustomId("close")
-            .setLabel("Close")
-            .setEmoji("🔒")
-            .setStyle(ButtonStyle.Danger)
-        );
-
       await channel.send({
         content: `${interaction.user} <@&${staffRole.id}>`,
         embeds: [embed],
-        components: [buttons]
+        components: [ticketButtons()]
       });
 
       return interaction.editReply(
@@ -682,7 +885,7 @@ client.on("interactionCreate", async interaction => {
       );
     }
 
-    // CLAIM TICKET - TICKET TEAM ONLY
+    // CLAIM TICKET
     if (
       interaction.isButton() &&
       interaction.customId === "claim"
@@ -748,34 +951,36 @@ client.on("interactionCreate", async interaction => {
         });
       }
 
+      gangSessions.delete(interaction.channel.id);
+
       await interaction.reply({
         content: "🔒 Ticket closing in 5 seconds..."
       });
 
       setTimeout(async () => {
-        await interaction.channel.delete(
-          "Ticket closed"
-        ).catch(console.error);
+        await interaction.channel.delete("Ticket closed")
+          .catch(console.error);
       }, 5000);
     }
 
   } catch (error) {
     console.error("TICKET / INTERACTION ERROR:", error);
 
-    const message = {
+    const response = {
       content: "❌ An error occurred. Check the bot console.",
       ephemeral: true
     };
 
     if (interaction.deferred || interaction.replied) {
-      await interaction.followUp(message).catch(() => {});
+      await interaction.followUp(response).catch(() => {});
     } else if (interaction.isRepliable()) {
-      await interaction.reply(message).catch(() => {});
+      await interaction.reply(response).catch(() => {});
     }
   }
 });
 
 client.login(process.env.TOKEN);
+
 
 
 
