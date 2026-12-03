@@ -2,6 +2,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -32,8 +33,12 @@ const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/15780
 
 const PURPLE = "#9B59B6";
 
-// UPDATED TICKET STAFF ROLE ID
-const STAFF_ROLE_ID = "1572779885813043221";
+// TICKET TEAM ROLE IDS
+// Old role from your pasted code + new Test server role
+const STAFF_ROLE_IDS = [
+  "1572779885813043221",
+  "1575977084428353677"
+];
 
 // TICKET CATEGORIES
 const categories = {
@@ -167,15 +172,48 @@ const rules = [
 
 // CHECK STAFF OR SERVER OWNER
 function isStaff(interaction) {
-  if (!interaction?.guild || !interaction?.user) return false;
+  if (!interaction?.guild || !interaction?.user) {
+    return false;
+  }
 
   if (interaction.user.id === interaction.guild.ownerId) {
     return true;
   }
 
-  return interaction.member?.roles?.cache?.has(STAFF_ROLE_ID) ||
-    (Array.isArray(interaction.member?.roles) &&
-      interaction.member.roles.includes(STAFF_ROLE_ID));
+  const memberRoles = interaction.member?.roles;
+
+  if (memberRoles?.cache) {
+    return STAFF_ROLE_IDS.some(id => memberRoles.cache.has(id));
+  }
+
+  if (Array.isArray(memberRoles)) {
+    return STAFF_ROLE_IDS.some(id =>
+      memberRoles.includes(id)
+    );
+  }
+
+  return false;
+}
+
+// FETCH ALL STAFF ROLES THAT EXIST IN THIS SERVER
+async function getAvailableStaffRoles(guild) {
+  const availableRoles = [];
+
+  for (const roleId of STAFF_ROLE_IDS) {
+    try {
+      const role = await guild.roles.fetch(roleId);
+
+      if (role) {
+        availableRoles.push(role);
+      } else {
+        console.log(`Staff role not found in this server: ${roleId}`);
+      }
+    } catch (error) {
+      console.log(`Could not fetch role ${roleId}:`, error.message);
+    }
+  }
+
+  return availableRoles;
 }
 
 // SLASH COMMANDS
@@ -225,6 +263,17 @@ client.once("ready", async () => {
     );
 
     console.log("Commands registered successfully!");
+
+    for (const guild of client.guilds.cache.values()) {
+      console.log(`Connected server: ${guild.name} (${guild.id})`);
+
+      const roles = await getAvailableStaffRoles(guild);
+
+      console.log(
+        `Ticket Team roles found in ${guild.name}:`,
+        roles.map(role => `${role.name} (${role.id})`)
+      );
+    }
   } catch (error) {
     console.error("Registration error:", error);
   }
@@ -237,6 +286,7 @@ client.on("interactionCreate", async interaction => {
     // SLASH COMMANDS
     if (interaction.isChatInputCommand()) {
 
+      // ONLY STAFF AND SERVER OWNER
       if (!isStaff(interaction)) {
         return interaction.reply({
           content: "❌ Only Ticket Team can use this command.",
@@ -431,17 +481,18 @@ client.on("interactionCreate", async interaction => {
         );
       }
 
-      // FETCH STAFF ROLE
-      const staffRole = await interaction.guild.roles
-        .fetch(STAFF_ROLE_ID)
-        .catch(error => {
-          console.error("Could not fetch Ticket Team role:", error);
-          return null;
-        });
+      // FETCH ROLES THAT EXIST IN THIS SERVER
+      const staffRoles = await getAvailableStaffRoles(
+        interaction.guild
+      );
 
-      if (!staffRole) {
+      if (staffRoles.length === 0) {
+        console.error(
+          "No Ticket Team roles found. Check STAFF_ROLE_IDS and the server."
+        );
+
         return interaction.editReply(
-          "❌ Ticket Team role not found. Check the Role ID."
+          "❌ No Ticket Team role was found in this server. Check the role IDs."
         );
       }
 
@@ -466,9 +517,13 @@ client.on("interactionCreate", async interaction => {
             PermissionFlagsBits.ReadMessageHistory,
             PermissionFlagsBits.AttachFiles
           ]
-        },
-        {
-          id: staffRole.id,
+        }
+      ];
+
+      // GIVE ACCESS TO BOTH STAFF ROLES IF THEY EXIST
+      for (const role of staffRoles) {
+        overwrites.push({
+          id: role.id,
           allow: [
             PermissionFlagsBits.ViewChannel,
             PermissionFlagsBits.SendMessages,
@@ -476,8 +531,8 @@ client.on("interactionCreate", async interaction => {
             PermissionFlagsBits.AttachFiles,
             PermissionFlagsBits.ManageMessages
           ]
-        }
-      ];
+        });
+      }
 
       // SERVER OWNER ACCESS
       if (interaction.guild.ownerId !== interaction.user.id) {
@@ -537,8 +592,12 @@ client.on("interactionCreate", async interaction => {
             .setStyle(ButtonStyle.Danger)
         );
 
+      const staffMentions = staffRoles
+        .map(role => `<@&${role.id}>`)
+        .join(" ");
+
       await channel.send({
-        content: `${interaction.user} <@&${staffRole.id}>`,
+        content: `${interaction.user} ${staffMentions}`,
         embeds: [embed],
         components: [buttons]
       });
@@ -631,6 +690,7 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
 
 
 
