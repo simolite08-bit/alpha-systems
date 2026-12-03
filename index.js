@@ -1,5 +1,6 @@
 
 
+
 const {
   Client,
   GatewayIntentBits,
@@ -23,10 +24,14 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
+// ORIGINAL IMAGES - DO NOT CHANGE
 const LOGO = "https://cdn.discordapp.com/attachments/1072710235023736913/1473375262199513250/alpha_roleplay.png.webp?ex=6b1253e4&is=6b110264&hm=5397cbb3a4bf50a4d2d5c92402bf21e433122a9eaf4294ac5bf95107e4c42b37&";
 
 const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/1578077994143064115/alpha-ticket-banner.png?ex=6b12e329&is=6b1191a9&hm=cfbd4ed8f266c7aece9d07b4d3f07167ca7131eceb5033253d44f961ca01cbca&";
 
+const PURPLE = "#9B59B6";
+
+// TICKET CATEGORIES
 const categories = {
   pub: {
     name: "Pub / Spam",
@@ -60,7 +65,106 @@ const categories = {
   }
 };
 
+// ROLEPLAY RULES
+const rules = [
+  {
+    name: "1. Roleplay (RP)",
+    text: "هو أسلوب لعب يتقمص فيه اللاعب شخصية خيالية داخل المدينة. يجب أن تكون تصرفاتك منطقية وقريبة من الحياة الواقعية، كما يستحسن استخدام اسم واقعي لشخصيتك."
+  },
+  {
+    name: "2. Power Gaming",
+    text: "القيام بأفعال غير منطقية أو مستحيلة في الحياة الواقعية، مثل القفز من مكان مرتفع دون ضرر، أو التعرض لحادث والاستمرار دون ألم، أو الهروب من شخص يوجه سلاحاً نحوك."
+  },
+  {
+    name: "3. Meta Gaming",
+    text: "الحصول على معلومات خارج اللعبة (Discord أو البث المباشر...) واستعمالها داخل الرول بلاي. كما يمنع التعرف على شخص من صوته أو ملابسه دون أن يعرّف بنفسه."
+  },
+  {
+    name: "4. Mass RP",
+    text: "يجب أن تتصرف وكأن المدينة تحتوي على أكثر من مليوني ساكن، وينطبق ذلك على مراكز الشرطة والمستشفيات والشركات العامة والخاصة."
+  },
+  {
+    name: "5. Mix RP",
+    text: "عدم الخلط بين حياتك الحقيقية وحياة شخصيتك داخل اللعبة. كل شخصية لها حياة مستقلة داخل المدينة."
+  },
+  {
+    name: "6. Troll",
+    text: "استفزاز اللاعبين عمداً بهدف إزعاجهم أو افتعال المشاكل."
+  },
+  {
+    name: "7. Force RP",
+    text: "إجبار لاعب آخر على قبول سيناريو أو شروط دون إعطائه فرصة للرد أو التفاعل."
+  },
+  {
+    name: "8. Car Kill (VDM)",
+    text: "قتل اللاعبين باستخدام المركبة عمداً سواء كان بسبب أو بدون سبب."
+  },
+  {
+    name: "9. Free Kill (RDM)",
+    text: "قتل لاعب دون سبب منطقي أو دون سيناريو رول بلاي واضح."
+  },
+  {
+    name: "10. Revenge Kill",
+    text: "الانتقام من شخص قام بقتلك سابقاً بعد عودتك للحياة."
+  },
+  {
+    name: "11. Fear RP",
+    text: "يجب أن تخاف على حياة شخصيتك عندما تكون مهددة بسلاح أو في موقف خطر."
+  },
+  {
+    name: "12. Win RP",
+    text: "محاولة الفوز دائماً وعدم تقبل الخسارة أو استخدام طرق غير عادلة للفوز."
+  },
+  {
+    name: "13. Fuir le RP (ALT-F4)",
+    text: "الخروج من السيرفر عمداً للهروب من سيناريو جارٍ. في حالة الانقطاع يجب العودة فوراً لإكمال السيناريو."
+  },
+  {
+    name: "14. Back To SafeZone",
+    text: "الذهاب إلى منطقة آمنة للهروب من سيناريو جارٍ."
+  },
+  {
+    name: "15. Back To RedZone",
+    text: "الهروب إلى منطقة العصابات أثناء مطاردة الشرطة أو اللاعبين."
+  },
+  {
+    name: "16. Bunny Jump",
+    text: "القفز بشكل متكرر للتحرك بسرعة غير واقعية."
+  },
+  {
+    name: "17. Chicken Run",
+    text: "الركض بشكل عشوائي لتفادي إطلاق النار."
+  },
+  {
+    name: "18. New Life Rule (NLR)",
+    text: "عند دخولك في غيبوبة يجب نسيان الأحداث التي وقعت قبلها لمدة 10-15 دقيقة."
+  },
+  {
+    name: "19. Raccourci RP",
+    text: "اختصار السيناريو أو تخطي مراحل القصة بشكل غير منطقي."
+  },
+  {
+    name: "20. Talk HRP",
+    text: "التحدث خارج الرول بلاي أثناء السيناريو أو استعمال مصطلحات خارج RP."
+  },
+  {
+    name: "21. Safe Zone",
+    text: "يمنع القتل أو الاختطاف داخل المناطق الآمنة مثل المستشفى والوظائف القانونية والشركات."
+  },
+  {
+    name: "22. Mort RP",
+    text: "عند صدور Mort RP من الإدارة يتم حذف الشخصية بالكامل وحذف الممتلكات وإنشاء شخصية جديدة بذاكرة جديدة."
+  },
+  {
+    name: "23. Discord During RP",
+    text: "ممنوع التحدث في Discord أثناء لعب الرول بلاي."
+  }
+];
+
+// STAFF CHECK
 function isStaff(member) {
+  if (!member) return false;
+
   return member.permissions.has(
     PermissionFlagsBits.Administrator
   ) || (
@@ -69,10 +173,15 @@ function isStaff(member) {
   );
 }
 
+// SLASH COMMANDS
 const commands = [
   new SlashCommandBuilder()
     .setName("ticket-panel")
     .setDescription("Send the ticket panel"),
+
+  new SlashCommandBuilder()
+    .setName("rules-panel")
+    .setDescription("Send the roleplay rules"),
 
   new SlashCommandBuilder()
     .setName("embed-message")
@@ -94,6 +203,7 @@ const commands = [
         .setDescription("Image URL"))
 ].map(c => c.toJSON());
 
+// BOT READY
 client.once("ready", async () => {
   console.log(`ALPHA SYSTEMS ONLINE: ${client.user.tag}`);
 
@@ -115,6 +225,7 @@ client.once("ready", async () => {
   }
 });
 
+// INTERACTIONS
 client.on("interactionCreate", async interaction => {
   try {
 
@@ -128,10 +239,11 @@ client.on("interactionCreate", async interaction => {
         });
       }
 
+      // TICKET PANEL - SEPARATE
       if (interaction.commandName === "ticket-panel") {
 
         const embed = new EmbedBuilder()
-          .setColor("#1769FF")
+          .setColor(PURPLE)
           .setTitle("ALPHA ROLEPLAY")
           .setDescription(
             "◇ **PREMIUM SUPPORT CENTER** ◇\n\n" +
@@ -185,7 +297,48 @@ client.on("interactionCreate", async interaction => {
         });
       }
 
+      // ROLEPLAY RULES PANEL - SEPARATE
+      if (interaction.commandName === "rules-panel") {
+
+        await interaction.deferReply({ ephemeral: true });
+
+        const chunks = [
+          rules.slice(0, 8),
+          rules.slice(8, 16),
+          rules.slice(16, 23)
+        ];
+
+        for (let i = 0; i < chunks.length; i++) {
+
+          const description = chunks[i]
+            .map(rule => `**${rule.name}**\n${rule.text}`)
+            .join("\n\n━━━━━━━━━━━━━━━━━━━━\n\n");
+
+          const embed = new EmbedBuilder()
+            .setColor(PURPLE)
+            .setTitle(
+              `📖 ALPHA ROLEPLAY | ROLEPLAY RULES ${i + 1}/3`
+            )
+            .setDescription(description)
+            .setThumbnail(LOGO)
+            .setFooter({
+              text: `ALPHA SYSTEMS • Rules • Page ${i + 1}/3`
+            })
+            .setTimestamp();
+
+          await interaction.channel.send({
+            embeds: [embed]
+          });
+        }
+
+        return interaction.editReply(
+          "✅ All 23 Roleplay Rules have been sent!"
+        );
+      }
+
+      // CUSTOM EMBED
       if (interaction.commandName === "embed-message") {
+
         const title = interaction.options.getString("title");
         const description =
           interaction.options.getString("description");
@@ -196,7 +349,7 @@ client.on("interactionCreate", async interaction => {
           interaction.channel;
 
         const embed = new EmbedBuilder()
-          .setColor("#1769FF")
+          .setColor(PURPLE)
           .setTitle(title)
           .setDescription(description)
           .setThumbnail(LOGO)
@@ -330,7 +483,7 @@ client.on("interactionCreate", async interaction => {
         await interaction.guild.channels.create(options);
 
       const embed = new EmbedBuilder()
-        .setColor("#1769FF")
+        .setColor(PURPLE)
         .setTitle(`${category.emoji} ${category.name}`)
         .setThumbnail(LOGO)
         .setDescription(
@@ -373,7 +526,7 @@ client.on("interactionCreate", async interaction => {
       );
     }
 
-    // CLAIM
+    // CLAIM TICKET
     if (
       interaction.isButton() &&
       interaction.customId === "claim"
@@ -401,7 +554,7 @@ client.on("interactionCreate", async interaction => {
       });
     }
 
-    // CLOSE
+    // CLOSE TICKET
     if (
       interaction.isButton() &&
       interaction.customId === "close"
@@ -447,3 +600,4 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
