@@ -1,5 +1,6 @@
 
 
+
 require("dotenv").config();
 
 const {
@@ -18,7 +19,6 @@ const {
   REST,
   Routes
 } = require("discord.js");
-
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
@@ -165,10 +165,23 @@ const rules = [
 ];
 
 // CHECK TICKET STAFF ROLE
-function isStaff(member) {
-  if (!member) return false;
+// SERVER OWNER IS ALSO STAFF
+function isStaff(interaction) {
+  if (!interaction?.guild || !interaction?.user) return false;
 
-  return member.roles?.cache?.has(STAFF_ROLE_ID) || false;
+  // Server Owner can always use staff commands
+  if (interaction.user.id === interaction.guild.ownerId) {
+    return true;
+  }
+
+  const roles = interaction.member?.roles;
+
+  // Handle Discord role arrays and GuildMember role caches
+  if (Array.isArray(roles)) {
+    return roles.includes(STAFF_ROLE_ID);
+  }
+
+  return roles?.cache?.has(STAFF_ROLE_ID) || false;
 }
 
 // SLASH COMMANDS
@@ -230,7 +243,7 @@ client.on("interactionCreate", async interaction => {
     // SLASH COMMANDS
     if (interaction.isChatInputCommand()) {
 
-      if (!isStaff(interaction.member)) {
+      if (!isStaff(interaction)) {
         return interaction.reply({
           content: "❌ Only Ticket Team can use this command.",
           ephemeral: true
@@ -522,7 +535,7 @@ client.on("interactionCreate", async interaction => {
       interaction.isButton() &&
       interaction.customId === "claim"
     ) {
-      if (!isStaff(interaction.member)) {
+      if (!isStaff(interaction)) {
         return interaction.reply({
           content: "❌ Ticket Team only.",
           ephemeral: true
@@ -555,7 +568,7 @@ client.on("interactionCreate", async interaction => {
 
       if (
         interaction.user.id !== owner &&
-        !isStaff(interaction.member)
+        !isStaff(interaction)
       ) {
         return interaction.reply({
           content: "❌ You cannot close this ticket.",
@@ -591,4 +604,5 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
 
