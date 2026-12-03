@@ -1,6 +1,7 @@
 
 
 
+
 const {
   Client,
   GatewayIntentBits,
@@ -30,6 +31,9 @@ const LOGO = "https://cdn.discordapp.com/attachments/1072710235023736913/1473375
 const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/1578077994143064115/alpha-ticket-banner.png?ex=6b12e329&is=6b1191a9&hm=cfbd4ed8f266c7aece9d07b4d3f07167ca7131eceb5033253d44f961ca01cbca&";
 
 const PURPLE = "#9B59B6";
+
+// TICKET STAFF ROLE
+const STAFF_ROLE_ID = "1572779887402422352";
 
 // TICKET CATEGORIES
 const categories = {
@@ -161,16 +165,11 @@ const rules = [
   }
 ];
 
-// STAFF CHECK
+// CHECK TICKET STAFF ROLE
 function isStaff(member) {
   if (!member) return false;
 
-  return member.permissions.has(
-    PermissionFlagsBits.Administrator
-  ) || (
-    process.env.STAFF_ROLE_ID &&
-    member.roles.cache.has(process.env.STAFF_ROLE_ID)
-  );
+  return member.roles?.cache?.has(STAFF_ROLE_ID) || false;
 }
 
 // SLASH COMMANDS
@@ -234,12 +233,12 @@ client.on("interactionCreate", async interaction => {
 
       if (!isStaff(interaction.member)) {
         return interaction.reply({
-          content: "❌ You don't have permission.",
+          content: "❌ Only Ticket Team can use this command.",
           ephemeral: true
         });
       }
 
-      // TICKET PANEL - SEPARATE
+      // TICKET PANEL
       if (interaction.commandName === "ticket-panel") {
 
         const embed = new EmbedBuilder()
@@ -297,7 +296,7 @@ client.on("interactionCreate", async interaction => {
         });
       }
 
-      // ROLEPLAY RULES PANEL - SEPARATE
+      // ROLEPLAY RULES PANEL
       if (interaction.commandName === "rules-panel") {
 
         await interaction.deferReply({ ephemeral: true });
@@ -450,20 +449,17 @@ client.on("interactionCreate", async interaction => {
             PermissionFlagsBits.ReadMessageHistory,
             PermissionFlagsBits.AttachFiles
           ]
-        }
-      ];
-
-      if (process.env.STAFF_ROLE_ID) {
-        overwrites.push({
-          id: process.env.STAFF_ROLE_ID,
+        },
+        {
+          id: STAFF_ROLE_ID,
           allow: [
             PermissionFlagsBits.ViewChannel,
             PermissionFlagsBits.SendMessages,
             PermissionFlagsBits.ReadMessageHistory,
             PermissionFlagsBits.ManageMessages
           ]
-        });
-      }
+        }
+      ];
 
       const options = {
         name: `${id}-${interaction.user.username}`
@@ -511,12 +507,8 @@ client.on("interactionCreate", async interaction => {
             .setStyle(ButtonStyle.Danger)
         );
 
-      const staffMention = process.env.STAFF_ROLE_ID
-        ? `<@&${process.env.STAFF_ROLE_ID}>`
-        : "";
-
       await channel.send({
-        content: `${interaction.user} ${staffMention}`,
+        content: `${interaction.user} <@&${STAFF_ROLE_ID}>`,
         embeds: [embed],
         components: [buttons]
       });
@@ -533,7 +525,7 @@ client.on("interactionCreate", async interaction => {
     ) {
       if (!isStaff(interaction.member)) {
         return interaction.reply({
-          content: "❌ Staff only.",
+          content: "❌ Ticket Team only.",
           ephemeral: true
         });
       }
