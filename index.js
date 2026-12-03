@@ -3,6 +3,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -10,6 +11,7 @@ const {
   GatewayIntentBits,
   PermissionFlagsBits,
   ChannelType,
+  ActivityType,
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
@@ -22,8 +24,17 @@ const {
   Routes
 } = require("discord.js");
 
+const {
+  joinVoiceChannel,
+  entersState,
+  VoiceConnectionStatus
+} = require("@discordjs/voice");
+
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildVoiceStates
+  ]
 });
 
 // ORIGINAL IMAGES - DO NOT CHANGE
@@ -33,12 +44,9 @@ const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/15780
 
 const PURPLE = "#9B59B6";
 
-// TICKET TEAM ROLE IDS
-// Old role from your pasted code + new Test server role
-const STAFF_ROLE_IDS = [
-  "1572779885813043221",
-  "1575977084428353677"
-];
+// YOUR SERVER IDS
+const STAFF_ROLE_ID = "1572779885813043221";
+const VOICE_CHANNEL_ID = "1572779988543996066";
 
 // TICKET CATEGORIES
 const categories = {
@@ -170,9 +178,9 @@ const rules = [
   }
 ];
 
-// CHECK STAFF OR SERVER OWNER
+// CHECK SERVER OWNER OR TICKET TEAM
 function isStaff(interaction) {
-  if (!interaction?.guild || !interaction?.user) {
+  if (!interaction.guild || !interaction.user) {
     return false;
   }
 
@@ -180,40 +188,17 @@ function isStaff(interaction) {
     return true;
   }
 
-  const memberRoles = interaction.member?.roles;
+  const member = interaction.member;
 
-  if (memberRoles?.cache) {
-    return STAFF_ROLE_IDS.some(id => memberRoles.cache.has(id));
+  if (member?.roles?.cache) {
+    return member.roles.cache.has(STAFF_ROLE_ID);
   }
 
-  if (Array.isArray(memberRoles)) {
-    return STAFF_ROLE_IDS.some(id =>
-      memberRoles.includes(id)
-    );
+  if (Array.isArray(member?.roles)) {
+    return member.roles.includes(STAFF_ROLE_ID);
   }
 
   return false;
-}
-
-// FETCH ALL STAFF ROLES THAT EXIST IN THIS SERVER
-async function getAvailableStaffRoles(guild) {
-  const availableRoles = [];
-
-  for (const roleId of STAFF_ROLE_IDS) {
-    try {
-      const role = await guild.roles.fetch(roleId);
-
-      if (role) {
-        availableRoles.push(role);
-      } else {
-        console.log(`Staff role not found in this server: ${roleId}`);
-      }
-    } catch (error) {
-      console.log(`Could not fetch role ${roleId}:`, error.message);
-    }
-  }
-
-  return availableRoles;
 }
 
 // SLASH COMMANDS
@@ -246,11 +231,68 @@ const commands = [
         .setDescription("Image URL"))
 ].map(c => c.toJSON());
 
+// JOIN VOICE CHANNEL
+async function connectToVoice() {
+  try {
+    const guild = await client.guilds.fetch(process.env.GUILD_ID);
+
+    const channel = await guild.channels.fetch(VOICE_CHANNEL_ID);
+
+    if (!channel) {
+      console.error("Voice channel not found. Check VOICE_CHANNEL_ID.");
+      return;
+    }
+
+    if (channel.type !== ChannelType.GuildVoice) {
+      console.error("The configured channel is not a normal voice channel.");
+      return;
+    }
+
+    const connection = joinVoiceChannel({
+      channelId: channel.id,
+      guildId: guild.id,
+      adapterCreator: guild.voiceAdapterCreator,
+      selfDeaf: true,
+      selfMute: true
+    });
+
+    connection.on("error", error => {
+      console.error("Voice connection error:", error);
+    });
+
+    await entersState(
+      connection,
+      VoiceConnectionStatus.Ready,
+      30000
+    );
+
+    console.log("🌙 ALPHA SYSTEMS JOINED VOICE CHANNEL!");
+  } catch (error) {
+    console.error("Voice connection failed:", error);
+  }
+}
+
 // BOT READY
 client.once("ready", async () => {
   console.log(`ALPHA SYSTEMS ONLINE: ${client.user.tag}`);
 
+  // BOT STATUS
+  client.user.setPresence({
+    activities: [
+      {
+        name: "🌙 ALPHA ROLEPLAY",
+        type: ActivityType.Playing
+      }
+    ],
+    status: "online"
+  });
+
+  // REGISTER SLASH COMMANDS
   try {
+    if (!process.env.GUILD_ID) {
+      throw new Error("GUILD_ID is missing from .env");
+    }
+
     const rest = new REST({ version: "10" })
       .setToken(process.env.TOKEN);
 
@@ -263,20 +305,12 @@ client.once("ready", async () => {
     );
 
     console.log("Commands registered successfully!");
-
-    for (const guild of client.guilds.cache.values()) {
-      console.log(`Connected server: ${guild.name} (${guild.id})`);
-
-      const roles = await getAvailableStaffRoles(guild);
-
-      console.log(
-        `Ticket Team roles found in ${guild.name}:`,
-        roles.map(role => `${role.name} (${role.id})`)
-      );
-    }
   } catch (error) {
     console.error("Registration error:", error);
   }
+
+  // CONNECT TO VOICE
+  await connectToVoice();
 });
 
 // INTERACTIONS
@@ -286,7 +320,6 @@ client.on("interactionCreate", async interaction => {
     // SLASH COMMANDS
     if (interaction.isChatInputCommand()) {
 
-      // ONLY STAFF AND SERVER OWNER
       if (!isStaff(interaction)) {
         return interaction.reply({
           content: "❌ Only Ticket Team can use this command.",
@@ -469,6 +502,18 @@ client.on("interactionCreate", async interaction => {
         return interaction.editReply("Invalid category.");
       }
 
+      // FETCH TICKET OWNER AS GUILD MEMBER
+      const ticketMember = await interaction.guild.members
+        .fetch(interaction.user.id)
+        .catch(() => null);
+
+      if (!ticketMember) {
+        return interaction.editReply(
+          "❌ Could not find your server member profile."
+        );
+      }
+
+      // CHECK EXISTING TICKET
       const existing = interaction.guild.channels.cache.find(
         c =>
           c.type === ChannelType.GuildText &&
@@ -481,21 +526,6 @@ client.on("interactionCreate", async interaction => {
         );
       }
 
-      // FETCH ROLES THAT EXIST IN THIS SERVER
-      const staffRoles = await getAvailableStaffRoles(
-        interaction.guild
-      );
-
-      if (staffRoles.length === 0) {
-        console.error(
-          "No Ticket Team roles found. Check STAFF_ROLE_IDS and the server."
-        );
-
-        return interaction.editReply(
-          "❌ No Ticket Team role was found in this server. Check the role IDs."
-        );
-      }
-
       const answer =
         interaction.fields.getTextInputValue("answer");
 
@@ -503,27 +533,40 @@ client.on("interactionCreate", async interaction => {
         interaction.fields.getTextInputValue("evidence") ||
         "No evidence provided";
 
-      // PRIVATE PERMISSIONS
+      // FETCH AND VALIDATE TICKET TEAM ROLE
+      const staffRole = await interaction.guild.roles
+        .fetch(STAFF_ROLE_ID)
+        .catch(() => null);
+
+      if (!staffRole) {
+        console.error(
+          "Ticket Team role not found in this server:",
+          STAFF_ROLE_ID
+        );
+
+        return interaction.editReply(
+          "❌ Ticket Team role was not found in this server. Check the Role ID."
+        );
+      }
+
+      // PRIVATE TICKET PERMISSIONS
+      // SERVER OWNER ALREADY HAS FULL ACCESS
       const overwrites = [
         {
-          id: interaction.guild.id,
+          id: interaction.guild.roles.everyone,
           deny: [PermissionFlagsBits.ViewChannel]
         },
         {
-          id: interaction.user.id,
+          id: ticketMember,
           allow: [
             PermissionFlagsBits.ViewChannel,
             PermissionFlagsBits.SendMessages,
             PermissionFlagsBits.ReadMessageHistory,
             PermissionFlagsBits.AttachFiles
           ]
-        }
-      ];
-
-      // GIVE ACCESS TO BOTH STAFF ROLES IF THEY EXIST
-      for (const role of staffRoles) {
-        overwrites.push({
-          id: role.id,
+        },
+        {
+          id: staffRole,
           allow: [
             PermissionFlagsBits.ViewChannel,
             PermissionFlagsBits.SendMessages,
@@ -531,21 +574,8 @@ client.on("interactionCreate", async interaction => {
             PermissionFlagsBits.AttachFiles,
             PermissionFlagsBits.ManageMessages
           ]
-        });
-      }
-
-      // SERVER OWNER ACCESS
-      if (interaction.guild.ownerId !== interaction.user.id) {
-        overwrites.push({
-          id: interaction.guild.ownerId,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.ManageMessages
-          ]
-        });
-      }
+        }
+      ];
 
       const options = {
         name: `${id}-${interaction.user.username}`
@@ -561,6 +591,7 @@ client.on("interactionCreate", async interaction => {
         options.parent = process.env.TICKET_CATEGORY_ID;
       }
 
+      // CREATE CHANNEL
       const channel = await interaction.guild.channels.create(options);
 
       const embed = new EmbedBuilder()
@@ -592,12 +623,8 @@ client.on("interactionCreate", async interaction => {
             .setStyle(ButtonStyle.Danger)
         );
 
-      const staffMentions = staffRoles
-        .map(role => `<@&${role.id}>`)
-        .join(" ");
-
       await channel.send({
-        content: `${interaction.user} ${staffMentions}`,
+        content: `${interaction.user} <@&${staffRole.id}>`,
         embeds: [embed],
         components: [buttons]
       });
@@ -607,7 +634,7 @@ client.on("interactionCreate", async interaction => {
       );
     }
 
-    // CLAIM TICKET
+    // CLAIM TICKET - TICKET TEAM ONLY
     if (
       interaction.isButton() &&
       interaction.customId === "claim"
@@ -624,6 +651,18 @@ client.on("interactionCreate", async interaction => {
       if (!originalEmbed) {
         return interaction.reply({
           content: "❌ Ticket embed not found.",
+          ephemeral: true
+        });
+      }
+
+      // PREVENT MULTIPLE CLAIMS
+      if (
+        originalEmbed.fields?.some(
+          field => field.name === "Claimed by"
+        )
+      ) {
+        return interaction.reply({
+          content: "❌ This ticket has already been claimed.",
           ephemeral: true
         });
       }
@@ -690,6 +729,7 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
 
 
 
