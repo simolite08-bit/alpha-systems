@@ -4,6 +4,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -33,7 +34,9 @@ const {
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildVoiceStates
+    GatewayIntentBits.GuildVoiceStates,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
   ]
 });
 
@@ -44,7 +47,7 @@ const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/15780
 
 const PURPLE = "#9B59B6";
 
-// YOUR SERVER IDS
+// SERVER IDS
 const STAFF_ROLE_ID = "1572779885813043221";
 const VOICE_CHANNEL_ID = "1572779988543996066";
 
@@ -280,7 +283,7 @@ client.once("ready", async () => {
   client.user.setPresence({
     activities: [
       {
-        name: "🌙 ALPHA ROLEPLAY",
+        name: "🌙 ALPHA SYSTÈME BY LITE",
         type: ActivityType.Playing
       }
     ],
@@ -311,6 +314,54 @@ client.once("ready", async () => {
 
   // CONNECT TO VOICE
   await connectToVoice();
+});
+
+// AUTOMATIC REPLIES - WHOLE SERVER
+client.on("messageCreate", async message => {
+  try {
+    if (message.author.bot || !message.guild) return;
+
+    const content = message.content.toLowerCase();
+
+    const replies = [
+      {
+        keyword: "tchino",
+        response: "jawn everyday"
+      },
+      {
+        keyword: "lite",
+        response: "KIT5ara ltichino ma ladimns"
+      },
+      {
+        keyword: "konan",
+        response: "ba9i mtl9o leh wify"
+      },
+      {
+        keyword: "monsif",
+        response: "5lato sahbto"
+      }
+    ];
+
+    const match = replies.find(item => {
+      const pattern = new RegExp(
+        `(^|[^a-z0-9])${item.keyword}([^a-z0-9]|$)`,
+        "i"
+      );
+
+      return pattern.test(content);
+    });
+
+    if (match) {
+      await message.reply({
+        content: match.response,
+        allowedMentions: {
+          repliedUser: false
+        }
+      });
+    }
+  } catch (error) {
+    console.error("AUTO REPLY ERROR:", error);
+  }
 });
 
 // INTERACTIONS
@@ -502,7 +553,6 @@ client.on("interactionCreate", async interaction => {
         return interaction.editReply("Invalid category.");
       }
 
-      // FETCH TICKET OWNER AS GUILD MEMBER
       const ticketMember = await interaction.guild.members
         .fetch(interaction.user.id)
         .catch(() => null);
@@ -533,14 +583,14 @@ client.on("interactionCreate", async interaction => {
         interaction.fields.getTextInputValue("evidence") ||
         "No evidence provided";
 
-      // FETCH AND VALIDATE TICKET TEAM ROLE
+      // FETCH TICKET TEAM ROLE
       const staffRole = await interaction.guild.roles
         .fetch(STAFF_ROLE_ID)
         .catch(() => null);
 
       if (!staffRole) {
         console.error(
-          "Ticket Team role not found in this server:",
+          "Ticket Team role not found:",
           STAFF_ROLE_ID
         );
 
@@ -550,7 +600,6 @@ client.on("interactionCreate", async interaction => {
       }
 
       // PRIVATE TICKET PERMISSIONS
-      // SERVER OWNER ALREADY HAS FULL ACCESS
       const overwrites = [
         {
           id: interaction.guild.roles.everyone,
@@ -591,7 +640,6 @@ client.on("interactionCreate", async interaction => {
         options.parent = process.env.TICKET_CATEGORY_ID;
       }
 
-      // CREATE CHANNEL
       const channel = await interaction.guild.channels.create(options);
 
       const embed = new EmbedBuilder()
@@ -655,7 +703,6 @@ client.on("interactionCreate", async interaction => {
         });
       }
 
-      // PREVENT MULTIPLE CLAIMS
       if (
         originalEmbed.fields?.some(
           field => field.name === "Claimed by"
@@ -729,6 +776,7 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
 
 
 
