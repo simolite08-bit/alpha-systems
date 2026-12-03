@@ -1,6 +1,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -31,8 +32,8 @@ const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/15780
 
 const PURPLE = "#9B59B6";
 
-// TICKET STAFF ROLE
-const STAFF_ROLE_ID = "1572779887402422352";
+// UPDATED TICKET STAFF ROLE ID
+const STAFF_ROLE_ID = "1572779885813043221";
 
 // TICKET CATEGORIES
 const categories = {
@@ -164,24 +165,17 @@ const rules = [
   }
 ];
 
-// CHECK TICKET STAFF ROLE
-// SERVER OWNER IS ALSO STAFF
+// CHECK STAFF OR SERVER OWNER
 function isStaff(interaction) {
   if (!interaction?.guild || !interaction?.user) return false;
 
-  // Server Owner can always use staff commands
   if (interaction.user.id === interaction.guild.ownerId) {
     return true;
   }
 
-  const roles = interaction.member?.roles;
-
-  // Handle Discord role arrays and GuildMember role caches
-  if (Array.isArray(roles)) {
-    return roles.includes(STAFF_ROLE_ID);
-  }
-
-  return roles?.cache?.has(STAFF_ROLE_ID) || false;
+  return interaction.member?.roles?.cache?.has(STAFF_ROLE_ID) ||
+    (Array.isArray(interaction.member?.roles) &&
+      interaction.member.roles.includes(STAFF_ROLE_ID));
 }
 
 // SLASH COMMANDS
@@ -252,7 +246,6 @@ client.on("interactionCreate", async interaction => {
 
       // TICKET PANEL
       if (interaction.commandName === "ticket-panel") {
-
         const embed = new EmbedBuilder()
           .setColor(PURPLE)
           .setTitle("ALPHA ROLEPLAY")
@@ -310,7 +303,6 @@ client.on("interactionCreate", async interaction => {
 
       // ROLEPLAY RULES PANEL
       if (interaction.commandName === "rules-panel") {
-
         await interaction.deferReply({ ephemeral: true });
 
         const chunks = [
@@ -320,7 +312,6 @@ client.on("interactionCreate", async interaction => {
         ];
 
         for (let i = 0; i < chunks.length; i++) {
-
           const description = chunks[i]
             .map(rule => `**${rule.name}**\n${rule.text}`)
             .join("\n\n━━━━━━━━━━━━━━━━━━━━\n\n");
@@ -349,7 +340,6 @@ client.on("interactionCreate", async interaction => {
 
       // CUSTOM EMBED
       if (interaction.commandName === "embed-message") {
-
         const title = interaction.options.getString("title");
         const description =
           interaction.options.getString("description");
@@ -430,14 +420,28 @@ client.on("interactionCreate", async interaction => {
       }
 
       const existing = interaction.guild.channels.cache.find(
-        c => c.topic?.includes(
-          `ticket-owner:${interaction.user.id}`
-        )
+        c =>
+          c.type === ChannelType.GuildText &&
+          c.topic?.includes(`ticket-owner:${interaction.user.id}`)
       );
 
       if (existing) {
         return interaction.editReply(
           `❌ You already have a ticket: ${existing}`
+        );
+      }
+
+      // FETCH STAFF ROLE
+      const staffRole = await interaction.guild.roles
+        .fetch(STAFF_ROLE_ID)
+        .catch(error => {
+          console.error("Could not fetch Ticket Team role:", error);
+          return null;
+        });
+
+      if (!staffRole) {
+        return interaction.editReply(
+          "❌ Ticket Team role not found. Check the Role ID."
         );
       }
 
@@ -448,6 +452,7 @@ client.on("interactionCreate", async interaction => {
         interaction.fields.getTextInputValue("evidence") ||
         "No evidence provided";
 
+      // PRIVATE PERMISSIONS
       const overwrites = [
         {
           id: interaction.guild.id,
@@ -463,15 +468,29 @@ client.on("interactionCreate", async interaction => {
           ]
         },
         {
-          id: STAFF_ROLE_ID,
+          id: staffRole.id,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.AttachFiles,
+            PermissionFlagsBits.ManageMessages
+          ]
+        }
+      ];
+
+      // SERVER OWNER ACCESS
+      if (interaction.guild.ownerId !== interaction.user.id) {
+        overwrites.push({
+          id: interaction.guild.ownerId,
           allow: [
             PermissionFlagsBits.ViewChannel,
             PermissionFlagsBits.SendMessages,
             PermissionFlagsBits.ReadMessageHistory,
             PermissionFlagsBits.ManageMessages
           ]
-        }
-      ];
+        });
+      }
 
       const options = {
         name: `${id}-${interaction.user.username}`
@@ -487,8 +506,7 @@ client.on("interactionCreate", async interaction => {
         options.parent = process.env.TICKET_CATEGORY_ID;
       }
 
-      const channel =
-        await interaction.guild.channels.create(options);
+      const channel = await interaction.guild.channels.create(options);
 
       const embed = new EmbedBuilder()
         .setColor(PURPLE)
@@ -520,7 +538,7 @@ client.on("interactionCreate", async interaction => {
         );
 
       await channel.send({
-        content: `${interaction.user} <@&${STAFF_ROLE_ID}>`,
+        content: `${interaction.user} <@&${staffRole.id}>`,
         embeds: [embed],
         components: [buttons]
       });
@@ -542,8 +560,17 @@ client.on("interactionCreate", async interaction => {
         });
       }
 
+      const originalEmbed = interaction.message.embeds[0];
+
+      if (!originalEmbed) {
+        return interaction.reply({
+          content: "❌ Ticket embed not found.",
+          ephemeral: true
+        });
+      }
+
       const embed = EmbedBuilder
-        .from(interaction.message.embeds[0])
+        .from(originalEmbed)
         .addFields({
           name: "Claimed by",
           value: `${interaction.user}`
@@ -588,7 +615,7 @@ client.on("interactionCreate", async interaction => {
     }
 
   } catch (error) {
-    console.error(error);
+    console.error("TICKET / INTERACTION ERROR:", error);
 
     const message = {
       content: "❌ An error occurred. Check the bot console.",
@@ -604,5 +631,6 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
 
 
