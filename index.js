@@ -1,5 +1,6 @@
 
 
+
 require("dotenv").config();
 
 const fs = require("fs");
@@ -49,10 +50,12 @@ const ALPHA_IMAGE = "https://cdn.discordapp.com/attachments/1578176513080299743/
 
 const PLATFORM_IMAGE = "https://cdn.discordapp.com/attachments/1578176513080299743/1578224468826792076/43F3FC8E-04A2-4DB5-A2B9-2790E2ABB63E.png?ex=6b136b93&is=6b121a13&hm=388535ab0e6198c1c0f24a9d2c9626668ba9759c7e4568b169fa7ba6791e9777&";
 
-// الصورة اللي صيفطتي، غادي تبان فلوحة الإحصائيات
 const STATUS_IMAGE = "https://cdn.discordapp.com/attachments/1578176513080299743/1578410775297532005/E5194C64-E3E9-41F3-BABF-33A0B9F6C2AD.png?ex=6b141916&is=6b12c796&hm=607905b232f382866a2844a50fead8582f533c55d53018e2847daef46b6b7fcb&";
 
 const PURPLE = "#9B59B6";
+
+// SOUFYAN IMAGE
+const SOUFYAN_IMAGE = "https://cdn.discordapp.com/attachments/1578176513080299743/1578476083391758346/IMG_0005.jpg?ex=6b1455e8&is=6b130468&hm=d58749bd40295de222fb402783db658b142cc8a252f7581c5bbe13811dc9361b&";
 
 // ROLE IDS
 const STAFF_ROLE_ID = "1572779885813043221";
@@ -70,7 +73,7 @@ const STATS_CHANNEL_NAME = "📊・server-stats";
 const STATS_UPDATE_INTERVAL = 60 * 1000;
 const STATS_FILE = path.join(__dirname, "server-stats.json");
 
-// Load saved statistics
+// LOAD SAVED STATISTICS
 function loadStats() {
   try {
     if (!fs.existsSync(STATS_FILE)) {
@@ -411,7 +414,6 @@ async function updateServerStats(guild) {
   try {
     const stats = getGuildStats(guild.id);
 
-    // Fetch all members to refresh the member cache
     await guild.members.fetch();
 
     const members = guild.members.cache;
@@ -426,14 +428,12 @@ async function updateServerStats(guild) {
 
     let channel = null;
 
-    // Try the saved channel first
     if (stats.channelId) {
       channel = await guild.channels
         .fetch(stats.channelId)
         .catch(() => null);
     }
 
-    // Find the channel by name if the saved channel is missing
     if (!channel) {
       channel = guild.channels.cache.find(
         item =>
@@ -442,7 +442,6 @@ async function updateServerStats(guild) {
       );
     }
 
-    // Create the stats channel if it does not exist
     if (!channel) {
       channel = await guild.channels.create({
         name: STATS_CHANNEL_NAME,
@@ -463,14 +462,12 @@ async function updateServerStats(guild) {
 
     let statsMessage = null;
 
-    // Try to edit the existing stats message
     if (stats.messageId) {
       statsMessage = await channel.messages
         .fetch(stats.messageId)
         .catch(() => null);
     }
 
-    // Send one message if no saved message exists
     if (!statsMessage) {
       statsMessage = await channel.send({
         embeds: [embed]
@@ -708,7 +705,6 @@ async function connectToVoice() {
 client.once("ready", async () => {
   console.log(`ALPHA SYSTEMS ONLINE: ${client.user.tag}`);
 
-  // BOT STATUS: IDLE
   client.user.setPresence({
     activities: [
       {
@@ -743,7 +739,6 @@ client.once("ready", async () => {
 
   await connectToVoice();
 
-  // CREATE OR UPDATE SERVER STATS
   const statsGuild = await client.guilds
     .fetch(process.env.GUILD_ID)
     .catch(() => null);
@@ -751,7 +746,6 @@ client.once("ready", async () => {
   if (statsGuild) {
     await updateServerStats(statsGuild);
 
-    // Update the same message every minute
     setInterval(() => {
       updateServerStats(statsGuild);
     }, STATS_UPDATE_INTERVAL);
@@ -807,7 +801,6 @@ client.on("messageCreate", async message => {
         );
       }
 
-      // GANG MEMBERS VALIDATION
       if (session.type === "gang" && session.step === 3) {
         const memberCount = answer.match(/\d+/);
 
@@ -821,7 +814,6 @@ client.on("messageCreate", async message => {
       session.answers.push(answer);
       session.step++;
 
-      // NEXT QUESTION
       if (session.step < session.questions.length) {
         const question = session.questions[session.step];
 
@@ -905,6 +897,23 @@ client.on("messageCreate", async message => {
 
     // AUTOMATIC REPLIES
     const content = message.content.toLowerCase();
+
+    // SOUFYAN AUTO REPLY WITH IMAGE
+    const soufyanPattern = /(^|[^a-z0-9])soufyan([^a-z0-9]|$)/i;
+
+    if (soufyanPattern.test(content)) {
+      const soufyanEmbed = new EmbedBuilder()
+        .setColor(PURPLE)
+        .setDescription("**hanaa active ma server**")
+        .setImage(SOUFYAN_IMAGE);
+
+      await message.reply({
+        embeds: [soufyanEmbed],
+        allowedMentions: { repliedUser: false }
+      });
+
+      return;
+    }
 
     // ALPHA AUTO REPLY WITH IMAGE
     const alphaPattern = /(^|[^a-z0-9])alpha([^a-z0-9]|$)/i;
@@ -1504,6 +1513,7 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
 
 
 
