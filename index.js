@@ -6,6 +6,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -41,17 +42,23 @@ const client = new Client({
   ]
 });
 
-// ORIGINAL IMAGES
+// IMAGES
 const LOGO = "https://cdn.discordapp.com/attachments/1072710235023736913/1473375262199513250/alpha_roleplay.png.webp?ex=6b1253e4&is=6b110264&hm=5397cbb3a4bf50a4d2d5c92402bf21e433122a9eaf4294ac5bf95107e4c42b37&";
 
 const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/1578077994143064115/alpha-ticket-banner.png?ex=6b12e329&is=6b1191a9&hm=cfbd4ed8f266c7aece9d07b4d3f07167ca7131eceb5033253d44f961ca01cbca&";
 
+const ALPHA_IMAGE = "https://cdn.discordapp.com/attachments/1578176513080299743/1578198975981555722/IMG_2352.png?ex=6b1353d5&is=6b120255&hm=a350a5c1742dbee2cdd6e5ddc26386036623879ca2ca2a2012fbeb662edefc90&";
+
 const PURPLE = "#9B59B6";
 
+// ROLE IDS
 const STAFF_ROLE_ID = "1572779885813043221";
+const GANG_ROLE_ID = "1574146390223757542";
+const FACTION_ROLE_ID = "1574146125500387409";
+
 const VOICE_CHANNEL_ID = "1572779988543996066";
 
-// TICKET CATEGORIES
+// NORMAL TICKET CATEGORIES
 const categories = {
   pub: {
     name: "Pub / Spam",
@@ -113,8 +120,24 @@ const gangQuestions = [
   }
 ];
 
-// ACTIVE GANG APPLICATIONS
-const gangSessions = new Map();
+// FACTION QUESTIONS
+const factionQuestions = [
+  {
+    name: "Name RP",
+    question: "شنو هو الاسم ديال الشخصية ديالك فـ RP؟"
+  },
+  {
+    name: "Age IRL",
+    question: "شحال فعمرك فالحياة الواقعية؟"
+  },
+  {
+    name: "Faction Name",
+    question: "شنو هو الاسم اللي بغيتي تعطي للفاكسيون ديالك؟"
+  }
+];
+
+// ACTIVE APPLICATIONS
+const applicationSessions = new Map();
 
 // ROLEPLAY RULES
 const rules = [
@@ -212,11 +235,13 @@ const rules = [
   }
 ];
 
-// STAFF CHECK
+// CHECK TICKET TEAM
 function isStaff(interaction) {
   if (!interaction.guild || !interaction.user) return false;
 
-  if (interaction.user.id === interaction.guild.ownerId) return true;
+  if (interaction.user.id === interaction.guild.ownerId) {
+    return true;
+  }
 
   const member = interaction.member;
 
@@ -231,7 +256,27 @@ function isStaff(interaction) {
   return false;
 }
 
-// CREATE TICKET BUTTONS
+// CHECK WHO CAN MANAGE A TICKET
+function canManageTicket(interaction) {
+  if (isStaff(interaction)) return true;
+
+  const topic = interaction.channel?.topic || "";
+  const member = interaction.member;
+
+  if (!member?.roles?.cache) return false;
+
+  if (topic.includes("| gang")) {
+    return member.roles.cache.has(GANG_ROLE_ID);
+  }
+
+  if (topic.includes("| faction")) {
+    return member.roles.cache.has(FACTION_ROLE_ID);
+  }
+
+  return false;
+}
+
+// TICKET BUTTONS
 function ticketButtons() {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
@@ -239,11 +284,166 @@ function ticketButtons() {
       .setLabel("Claim")
       .setEmoji("🙋")
       .setStyle(ButtonStyle.Primary),
+
     new ButtonBuilder()
       .setCustomId("close")
       .setLabel("Close")
       .setEmoji("🔒")
       .setStyle(ButtonStyle.Danger)
+  );
+}
+
+// CHECK IF USER ALREADY HAS A TICKET
+function findUserTicket(guild, userId) {
+  return guild.channels.cache.find(
+    channel =>
+      channel.type === ChannelType.GuildText &&
+      channel.topic?.includes(`ticket-owner:${userId}`)
+  );
+}
+
+// CREATE GANG OR FACTION TICKET
+async function createApplicationTicket(interaction, type) {
+  const isGang = type === "gang";
+
+  const questions = isGang ? gangQuestions : factionQuestions;
+  const roleId = isGang ? GANG_ROLE_ID : FACTION_ROLE_ID;
+  const title = isGang ? "💀 GANG CREATION" : "⚔️ FACTION CREATION";
+  const roleName = isGang ? "Gang Management" : "Faction Management";
+
+  const existing = findUserTicket(
+    interaction.guild,
+    interaction.user.id
+  );
+
+  if (existing) {
+    return interaction.editReply(
+      `❌ عندك تيكيت مفتوح من قبل: ${existing}`
+    );
+  }
+
+  const ticketMember = await interaction.guild.members
+    .fetch(interaction.user.id)
+    .catch(() => null);
+
+  if (!ticketMember) {
+    return interaction.editReply("❌ ما قدرناش نلقاو الحساب ديالك.");
+  }
+
+  const staffRole = await interaction.guild.roles
+    .fetch(STAFF_ROLE_ID)
+    .catch(() => null);
+
+  const managementRole = await interaction.guild.roles
+    .fetch(roleId)
+    .catch(() => null);
+
+  if (!staffRole) {
+    return interaction.editReply(
+      "❌ Ticket Team role not found. Check the Role ID."
+    );
+  }
+
+  if (!managementRole) {
+    return interaction.editReply(
+      `❌ ${roleName} role not found. Check the Role ID.`
+    );
+  }
+
+  const options = {
+    name: `${type}-${interaction.user.username}`
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "-")
+      .slice(0, 90),
+
+    type: ChannelType.GuildText,
+
+    topic: `ticket-owner:${interaction.user.id} | ${type}`,
+
+    permissionOverwrites: [
+      {
+        id: interaction.guild.roles.everyone,
+        deny: [PermissionFlagsBits.ViewChannel]
+      },
+      {
+        id: ticketMember.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.AttachFiles
+        ]
+      },
+      {
+        id: staffRole.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.AttachFiles,
+          PermissionFlagsBits.ManageMessages
+        ]
+      },
+      {
+        id: managementRole.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.AttachFiles,
+          PermissionFlagsBits.ManageMessages
+        ]
+      }
+    ]
+  };
+
+  if (process.env.TICKET_CATEGORY_ID) {
+    options.parent = process.env.TICKET_CATEGORY_ID;
+  }
+
+  const channel = await interaction.guild.channels.create(options);
+
+  applicationSessions.set(channel.id, {
+    userId: interaction.user.id,
+    type,
+    questions,
+    answers: [],
+    step: 0
+  });
+
+  const welcome = new EmbedBuilder()
+    .setColor(PURPLE)
+    .setTitle(title)
+    .setThumbnail(LOGO)
+    .setDescription(
+      `مرحبا ${interaction.user}!\n\n` +
+      "باش تقدم الطلب ديالك، جاوب على الأسئلة واحد بواحد.\n\n" +
+      "⚠️ جاوب على كل سؤال باش ندوزو للسؤال الموالي."
+    )
+    .setFooter({
+      text: `ALPHA SYSTEMS • ${roleName.toUpperCase()}`
+    })
+    .setTimestamp();
+
+  await channel.send({
+    content: `${interaction.user}`,
+    embeds: [welcome]
+  });
+
+  const firstQuestion = questions[0];
+
+  await channel.send({
+    embeds: [
+      new EmbedBuilder()
+        .setColor(PURPLE)
+        .setTitle(`1/${questions.length} • ${firstQuestion.name}`)
+        .setDescription(firstQuestion.question)
+        .setFooter({ text: "ALPHA SYSTEMS" })
+    ]
+  });
+
+  return interaction.editReply(
+    `✅ تيكت ${isGang ? "Gang" : "Faction"} Creation ديالك تصايب: ${channel}`
   );
 }
 
@@ -300,7 +500,11 @@ async function connectToVoice() {
       console.error("Voice connection error:", error);
     });
 
-    await entersState(connection, VoiceConnectionStatus.Ready, 30000);
+    await entersState(
+      connection,
+      VoiceConnectionStatus.Ready,
+      30000
+    );
 
     console.log("🌙 ALPHA SYSTEMS JOINED VOICE CHANNEL!");
   } catch (error) {
@@ -327,7 +531,9 @@ client.once("ready", async () => {
       throw new Error("GUILD_ID is missing from .env");
     }
 
-    const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
+    const rest = new REST({ version: "10" }).setToken(
+      process.env.TOKEN
+    );
 
     await rest.put(
       Routes.applicationGuildCommands(
@@ -350,8 +556,8 @@ client.on("messageCreate", async message => {
   try {
     if (message.author.bot || !message.guild) return;
 
-    // GANG APPLICATION
-    const session = gangSessions.get(message.channel.id);
+    // GANG AND FACTION APPLICATION ANSWERS
+    const session = applicationSessions.get(message.channel.id);
 
     if (session) {
       if (message.author.id !== session.userId) return;
@@ -361,11 +567,13 @@ client.on("messageCreate", async message => {
       if (!answer) return;
 
       if (answer.length > 1000) {
-        return message.reply("❌ الجواب طويل بزاف، حاول تختصره.");
+        return message.reply(
+          "❌ الجواب طويل بزاف، حاول تختصره."
+        );
       }
 
-      // MEMBERS VALIDATION
-      if (session.step === 3) {
+      // GANG MEMBERS VALIDATION
+      if (session.type === "gang" && session.step === 3) {
         const memberCount = answer.match(/\d+/);
 
         if (!memberCount || Number(memberCount[0]) < 4) {
@@ -379,28 +587,37 @@ client.on("messageCreate", async message => {
       session.step++;
 
       // NEXT QUESTION
-      if (session.step < gangQuestions.length) {
-        const question = gangQuestions[session.step];
+      if (session.step < session.questions.length) {
+        const question = session.questions[session.step];
 
         const embed = new EmbedBuilder()
           .setColor(PURPLE)
-          .setTitle(`${session.step + 1}/6 • ${question.name}`)
+          .setTitle(
+            `${session.step + 1}/${session.questions.length} • ${question.name}`
+          )
           .setDescription(question.question)
           .setFooter({
-            text: "ALPHA SYSTEMS • GANG CREATION"
+            text: `ALPHA SYSTEMS • ${session.type.toUpperCase()} CREATION`
           });
 
         return message.channel.send({ embeds: [embed] });
       }
 
-      // COMPLETED APPLICATION
+      // APPLICATION COMPLETED
+      const isGang = session.type === "gang";
+      const roleId = isGang ? GANG_ROLE_ID : FACTION_ROLE_ID;
+      const roleName = isGang ? "GANG MANAGEMENT" : "FACTION MANAGEMENT";
+      const applicationTitle = isGang
+        ? "💀 GANG CREATION APPLICATION"
+        : "⚔️ FACTION CREATION APPLICATION";
+
       const summary = new EmbedBuilder()
         .setColor(PURPLE)
-        .setTitle("💀 GANG CREATION APPLICATION")
-        .setDescription("تم تسجيل طلب إنشاء العصابة بنجاح!")
+        .setTitle(applicationTitle)
+        .setDescription("تم تسجيل طلبك بنجاح!")
         .setThumbnail(LOGO)
         .addFields(
-          ...gangQuestions.map((question, index) => ({
+          ...session.questions.map((question, index) => ({
             name: question.name,
             value: session.answers[index] || "Not provided",
             inline: false
@@ -417,7 +634,7 @@ client.on("messageCreate", async message => {
           }
         )
         .setFooter({
-          text: "ALPHA SYSTEMS • GANG MANAGEMENT"
+          text: `ALPHA SYSTEMS • ${roleName}`
         })
         .setTimestamp();
 
@@ -425,26 +642,53 @@ client.on("messageCreate", async message => {
         .fetch(STAFF_ROLE_ID)
         .catch(() => null);
 
+      const managementRole = await message.guild.roles
+        .fetch(roleId)
+        .catch(() => null);
+
+      const mentions = [];
+
+      if (staffRole) mentions.push(`<@&${staffRole.id}>`);
+      if (managementRole) mentions.push(`<@&${managementRole.id}>`);
+
       await message.channel.send({
-        content: staffRole ? `<@&${staffRole.id}>` : "Gang Management Team",
+        content: mentions.join(" "),
         embeds: [summary],
         components: [ticketButtons()],
         allowedMentions: {
-          roles: staffRole ? [staffRole.id] : []
+          roles: [STAFF_ROLE_ID, roleId]
         }
       });
 
       await message.channel.send(
-        "✅ شكراً ليك! تسجلات جميع المعلومات ديالك. تسنى حتى يراجع Gang Management Team الطلب ديالك."
+        `✅ شكراً ليك! تسجلات جميع المعلومات ديالك. تسنى حتى يراجع ${roleName}.`
       );
 
-      gangSessions.delete(message.channel.id);
+      applicationSessions.delete(message.channel.id);
       return;
     }
 
     // AUTOMATIC REPLIES
     const content = message.content.toLowerCase();
 
+    // ALPHA AUTO REPLY WITH IMAGE
+    const alphaPattern = /(^|[^a-z0-9])alpha([^a-z0-9]|$)/i;
+
+    if (alphaPattern.test(content)) {
+      const alphaEmbed = new EmbedBuilder()
+        .setColor(PURPLE)
+        .setDescription("🏆 **ALPHA is the best server**")
+        .setImage(ALPHA_IMAGE);
+
+      await message.reply({
+        embeds: [alphaEmbed],
+        allowedMentions: { repliedUser: false }
+      });
+
+      return;
+    }
+
+    // OLD AUTOMATIC REPLIES
     const replies = [
       { keyword: "tchino", response: "jawn everyday" },
       { keyword: "lite", response: "KIT5ara ltichino ma ladimns" },
@@ -508,6 +752,8 @@ client.on("interactionCreate", async interaction => {
             "Support our community.\n\n" +
             "💀 **GANG CREATION**\n" +
             "طلب إنشاء عصابة جديدة.\n\n" +
+            "⚔️ **FACTION CREATION**\n" +
+            "طلب إنشاء فاكسيون جديد.\n\n" +
             "━━━━━━━━━━━━━━━━━━━━\n\n" +
             "Select a category below to create your ticket."
           )
@@ -526,15 +772,26 @@ client.on("interactionCreate", async interaction => {
               .setStyle(ButtonStyle.Secondary)
         );
 
-        const row1 = new ActionRowBuilder().addComponents(buttons.slice(0, 3));
-        const row2 = new ActionRowBuilder().addComponents(buttons.slice(3, 6));
+        const row1 = new ActionRowBuilder().addComponents(
+          buttons.slice(0, 3)
+        );
+
+        const row2 = new ActionRowBuilder().addComponents(
+          buttons.slice(3, 6)
+        );
 
         const row3 = new ActionRowBuilder().addComponents(
           new ButtonBuilder()
             .setCustomId("gang:create")
             .setLabel("GANG CREATION")
             .setEmoji("💀")
-            .setStyle(ButtonStyle.Danger)
+            .setStyle(ButtonStyle.Danger),
+
+          new ButtonBuilder()
+            .setCustomId("faction:create")
+            .setLabel("FACTION CREATION")
+            .setEmoji("⚔️")
+            .setStyle(ButtonStyle.Primary)
         );
 
         await interaction.channel.send({
@@ -565,7 +822,9 @@ client.on("interactionCreate", async interaction => {
 
           const embed = new EmbedBuilder()
             .setColor(PURPLE)
-            .setTitle(`📖 ALPHA ROLEPLAY | ROLEPLAY RULES ${i + 1}/3`)
+            .setTitle(
+              `📖 ALPHA ROLEPLAY | ROLEPLAY RULES ${i + 1}/3`
+            )
             .setDescription(description)
             .setThumbnail(LOGO)
             .setFooter({
@@ -586,8 +845,10 @@ client.on("interactionCreate", async interaction => {
         const title = interaction.options.getString("title");
         const description = interaction.options.getString("description");
         const image = interaction.options.getString("image");
+
         const channel =
-          interaction.options.getChannel("channel") || interaction.channel;
+          interaction.options.getChannel("channel") ||
+          interaction.channel;
 
         const embed = new EmbedBuilder()
           .setColor(PURPLE)
@@ -614,118 +875,17 @@ client.on("interactionCreate", async interaction => {
     ) {
       await interaction.deferReply({ ephemeral: true });
 
-      const existing = interaction.guild.channels.cache.find(
-        c =>
-          c.type === ChannelType.GuildText &&
-          c.topic?.includes(`ticket-owner:${interaction.user.id}`)
-      );
+      return createApplicationTicket(interaction, "gang");
+    }
 
-      if (existing) {
-        return interaction.editReply(
-          `❌ عندك تيكت مفتوح من قبل: ${existing}`
-        );
-      }
+    // FACTION CREATION BUTTON
+    if (
+      interaction.isButton() &&
+      interaction.customId === "faction:create"
+    ) {
+      await interaction.deferReply({ ephemeral: true });
 
-      const ticketMember = await interaction.guild.members
-        .fetch(interaction.user.id)
-        .catch(() => null);
-
-      if (!ticketMember) {
-        return interaction.editReply(
-          "❌ ما قدرناش نلقاو الحساب ديالك."
-        );
-      }
-
-      const staffRole = await interaction.guild.roles
-        .fetch(STAFF_ROLE_ID)
-        .catch(() => null);
-
-      if (!staffRole) {
-        return interaction.editReply(
-          "❌ Ticket Team role not found."
-        );
-      }
-
-      const options = {
-        name: `gang-${interaction.user.username}`
-          .toLowerCase()
-          .replace(/[^a-z0-9-]/g, "-")
-          .slice(0, 90),
-
-        type: ChannelType.GuildText,
-
-        topic: `ticket-owner:${interaction.user.id} | gang`,
-
-        permissionOverwrites: [
-          {
-            id: interaction.guild.roles.everyone,
-            deny: [PermissionFlagsBits.ViewChannel]
-          },
-          {
-            id: ticketMember,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages,
-              PermissionFlagsBits.ReadMessageHistory,
-              PermissionFlagsBits.AttachFiles
-            ]
-          },
-          {
-            id: staffRole,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages,
-              PermissionFlagsBits.ReadMessageHistory,
-              PermissionFlagsBits.AttachFiles,
-              PermissionFlagsBits.ManageMessages
-            ]
-          }
-        ]
-      };
-
-      if (process.env.TICKET_CATEGORY_ID) {
-        options.parent = process.env.TICKET_CATEGORY_ID;
-      }
-
-      const channel = await interaction.guild.channels.create(options);
-
-      gangSessions.set(channel.id, {
-        userId: interaction.user.id,
-        answers: [],
-        step: 0
-      });
-
-      const welcome = new EmbedBuilder()
-        .setColor(PURPLE)
-        .setTitle("💀 GANG CREATION")
-        .setThumbnail(LOGO)
-        .setDescription(
-          `مرحبا ${interaction.user}!\n\n` +
-          "باش تقدم طلب إنشاء العصابة ديالك، جاوب على الأسئلة واحد بواحد.\n\n" +
-          "⚠️ جاوب على كل سؤال باش ندوزو للسؤال الموالي."
-        )
-        .setFooter({
-          text: "ALPHA SYSTEMS • GANG MANAGEMENT"
-        })
-        .setTimestamp();
-
-      await channel.send({
-        content: `${interaction.user}`,
-        embeds: [welcome]
-      });
-
-      await channel.send({
-        embeds: [
-          new EmbedBuilder()
-            .setColor(PURPLE)
-            .setTitle(`1/6 • ${gangQuestions[0].name}`)
-            .setDescription(gangQuestions[0].question)
-        ]
-      });
-
-      return interaction.editReply(
-        `✅ تيكت Gang Creation ديالك تصايب: ${channel}`
-      );
+      return createApplicationTicket(interaction, "faction");
     }
 
     // OPEN NORMAL TICKET FORM
@@ -790,10 +950,9 @@ client.on("interactionCreate", async interaction => {
         );
       }
 
-      const existing = interaction.guild.channels.cache.find(
-        c =>
-          c.type === ChannelType.GuildText &&
-          c.topic?.includes(`ticket-owner:${interaction.user.id}`)
+      const existing = findUserTicket(
+        interaction.guild,
+        interaction.user.id
       );
 
       if (existing) {
@@ -803,6 +962,7 @@ client.on("interactionCreate", async interaction => {
       }
 
       const answer = interaction.fields.getTextInputValue("answer");
+
       const evidence =
         interaction.fields.getTextInputValue("evidence") ||
         "No evidence provided";
@@ -833,7 +993,7 @@ client.on("interactionCreate", async interaction => {
             deny: [PermissionFlagsBits.ViewChannel]
           },
           {
-            id: ticketMember,
+            id: ticketMember.id,
             allow: [
               PermissionFlagsBits.ViewChannel,
               PermissionFlagsBits.SendMessages,
@@ -842,7 +1002,7 @@ client.on("interactionCreate", async interaction => {
             ]
           },
           {
-            id: staffRole,
+            id: staffRole.id,
             allow: [
               PermissionFlagsBits.ViewChannel,
               PermissionFlagsBits.SendMessages,
@@ -890,9 +1050,9 @@ client.on("interactionCreate", async interaction => {
       interaction.isButton() &&
       interaction.customId === "claim"
     ) {
-      if (!isStaff(interaction)) {
+      if (!canManageTicket(interaction)) {
         return interaction.reply({
-          content: "❌ Ticket Team only.",
+          content: "❌ ما عندكش الصلاحية باش تدير Claim لهاد التيكيت.",
           ephemeral: true
         });
       }
@@ -943,7 +1103,7 @@ client.on("interactionCreate", async interaction => {
 
       if (
         interaction.user.id !== owner &&
-        !isStaff(interaction)
+        !canManageTicket(interaction)
       ) {
         return interaction.reply({
           content: "❌ You cannot close this ticket.",
@@ -951,16 +1111,19 @@ client.on("interactionCreate", async interaction => {
         });
       }
 
-      gangSessions.delete(interaction.channel.id);
+      applicationSessions.delete(interaction.channel.id);
 
       await interaction.reply({
         content: "🔒 Ticket closing in 5 seconds..."
       });
 
       setTimeout(async () => {
-        await interaction.channel.delete("Ticket closed")
+        await interaction.channel
+          .delete("Ticket closed")
           .catch(console.error);
       }, 5000);
+
+      return;
     }
 
   } catch (error) {
@@ -980,6 +1143,7 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
 
 
 
