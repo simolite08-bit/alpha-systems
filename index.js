@@ -7,6 +7,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -49,12 +50,18 @@ const BANNER = "https://cdn.discordapp.com/attachments/1221981689090412594/15780
 
 const ALPHA_IMAGE = "https://cdn.discordapp.com/attachments/1578176513080299743/1578198975981555722/IMG_2352.png?ex=6b1353d5&is=6b120255&hm=a350a5c1742dbee2cdd6e5ddc26386036623879ca2ca2a2012fbeb662edefc90&";
 
+const PLATFORM_IMAGE = "https://cdn.discordapp.com/attachments/1578176513080299743/1578224468826792076/43F3FC8E-04A2-4DB5-A2B9-2790E2ABB63E.png?ex=6b136b93&is=6b121a13&hm=388535ab0e6198c1c0f24a9d2c9626668ba9759c7e4568b169fa7ba6791e9777&";
+
 const PURPLE = "#9B59B6";
 
 // ROLE IDS
 const STAFF_ROLE_ID = "1572779885813043221";
 const GANG_ROLE_ID = "1574146390223757542";
 const FACTION_ROLE_ID = "1574146125500387409";
+
+// PLATFORM ROLES
+const PC_ROLE_ID = "1578223233067389029";
+const PHONE_ROLE_ID = "1578223283193516032";
 
 const VOICE_CHANNEL_ID = "1572779988543996066";
 
@@ -458,6 +465,10 @@ const commands = [
     .setDescription("Send the roleplay rules"),
 
   new SlashCommandBuilder()
+    .setName("platform-panel")
+    .setDescription("Send PC / Phone player role panel"),
+
+  new SlashCommandBuilder()
     .setName("embed-message")
     .setDescription("Send a custom embed")
     .addStringOption(o =>
@@ -840,6 +851,52 @@ client.on("interactionCreate", async interaction => {
         );
       }
 
+      // PLATFORM PANEL
+      if (interaction.commandName === "platform-panel") {
+        const embed = new EmbedBuilder()
+          .setColor(PURPLE)
+          .setTitle("🎮 ALPHA ROLEPLAY | CHOOSE YOUR PLATFORM")
+          .setDescription(
+            "**Welcome to ALPHA ROLEPLAY!**\n\n" +
+            "Choose your gaming platform below to receive your role.\n\n" +
+            "🖥️ **PC PLAYER**\n" +
+            "For players using a computer.\n\n" +
+            "📱 **PHONE PLAYER**\n" +
+            "For players using a mobile device.\n\n" +
+            "━━━━━━━━━━━━━━━━━━━━\n" +
+            "Select your platform below."
+          )
+          .setImage(PLATFORM_IMAGE)
+          .setFooter({
+            text: "ALPHA SYSTEMS • PLATFORM SELECTION"
+          })
+          .setTimestamp();
+
+        const row = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId("platform:pc")
+            .setLabel("PC PLAYER")
+            .setEmoji("🖥️")
+            .setStyle(ButtonStyle.Primary),
+
+          new ButtonBuilder()
+            .setCustomId("platform:phone")
+            .setLabel("PHONE PLAYER")
+            .setEmoji("📱")
+            .setStyle(ButtonStyle.Success)
+        );
+
+        await interaction.channel.send({
+          embeds: [embed],
+          components: [row]
+        });
+
+        return interaction.reply({
+          content: "✅ Platform panel sent successfully!",
+          ephemeral: true
+        });
+      }
+
       // CUSTOM EMBED
       if (interaction.commandName === "embed-message") {
         const title = interaction.options.getString("title");
@@ -865,6 +922,86 @@ client.on("interactionCreate", async interaction => {
           content: "✅ Embed sent successfully!",
           ephemeral: true
         });
+      }
+    }
+
+    // PLATFORM ROLE SELECTION
+    if (
+      interaction.isButton() &&
+      interaction.customId.startsWith("platform:")
+    ) {
+      await interaction.deferReply({ ephemeral: true });
+
+      const member = await interaction.guild.members
+        .fetch(interaction.user.id)
+        .catch(() => null);
+
+      if (!member) {
+        return interaction.editReply("❌ Member not found.");
+      }
+
+      const isPC = interaction.customId === "platform:pc";
+
+      const selectedRoleId = isPC ? PC_ROLE_ID : PHONE_ROLE_ID;
+      const oppositeRoleId = isPC ? PHONE_ROLE_ID : PC_ROLE_ID;
+
+      const selectedRole = await interaction.guild.roles
+        .fetch(selectedRoleId)
+        .catch(() => null);
+
+      const oppositeRole = await interaction.guild.roles
+        .fetch(oppositeRoleId)
+        .catch(() => null);
+
+      if (!selectedRole || !oppositeRole) {
+        return interaction.editReply(
+          "❌ Platform role not found. Check the Role IDs."
+        );
+      }
+
+      const botMember = interaction.guild.members.me;
+
+      if (
+        !botMember ||
+        !botMember.permissions.has(PermissionFlagsBits.ManageRoles)
+      ) {
+        return interaction.editReply(
+          "❌ Bot needs Manage Roles permission."
+        );
+      }
+
+      if (
+        selectedRole.position >= botMember.roles.highest.position ||
+        oppositeRole.position >= botMember.roles.highest.position
+      ) {
+        return interaction.editReply(
+          "❌ Move the bot role above both platform roles."
+        );
+      }
+
+      if (member.roles.cache.has(selectedRoleId)) {
+        return interaction.editReply(
+          `✅ You already have the ${isPC ? "PC PLAYER" : "PHONE PLAYER"} role!`
+        );
+      }
+
+      try {
+        if (member.roles.cache.has(oppositeRoleId)) {
+          await member.roles.remove(oppositeRoleId);
+        }
+
+        await member.roles.add(selectedRoleId);
+
+        return interaction.editReply(
+          `✅ Platform updated successfully!\n\n` +
+          `${isPC ? "🖥️ PC PLAYER" : "📱 PHONE PLAYER"} role added.`
+        );
+      } catch (error) {
+        console.error("PLATFORM ROLE ERROR:", error);
+
+        return interaction.editReply(
+          "❌ Could not update your platform role."
+        );
       }
     }
 
@@ -1143,6 +1280,7 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
 
 
 
