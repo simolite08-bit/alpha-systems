@@ -5,6 +5,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -28,8 +29,7 @@ const client = new Client({
 });
 
 const OWNER_ID = process.env.OWNER_ID;
-const PREFIX = "!";
-
+const PREFIX = "!restore";
 const F = P.Flags;
 
 // =====================================
@@ -79,6 +79,35 @@ const roles = [
   ["Member", "#BDC3C7"],
   ["Muted", "#555555"],
   ["Bots", "#7289DA"],
+];
+
+const adminRoles = [
+  "President",
+  "Founder",
+  "Head Admin",
+  "Admin",
+  "Senior Admin",
+  "Junior Admin",
+  "Trial Admin",
+  "Moderator",
+  "Helper",
+  "Staff",
+];
+
+const teamRoles = roles
+  .map(([name]) => name)
+  .filter((name) => name.startsWith("T."));
+
+const managementRoles = [...adminRoles, ...teamRoles];
+
+const privateVoiceRoles = [
+  "President",
+  "Founder",
+  "Head Admin",
+  "Admin",
+  "Senior Admin",
+  "VIP",
+  "Premium",
 ];
 
 // =====================================
@@ -131,7 +160,9 @@ function getRolePermissions(name) {
     ];
   }
 
-  if (["Junior Admin", "Trial Admin", "Moderator"].includes(name)) {
+  if (
+    ["Junior Admin", "Trial Admin", "Moderator"].includes(name)
+  ) {
     return [
       F.ManageMessages,
       F.ModerateMembers,
@@ -142,43 +173,7 @@ function getRolePermissions(name) {
 }
 
 // =====================================
-// 3. ROLE GROUPS
-// =====================================
-
-const adminRoles = [
-  "President",
-  "Founder",
-  "Head Admin",
-  "Admin",
-  "Senior Admin",
-  "Junior Admin",
-  "Trial Admin",
-  "Moderator",
-  "Helper",
-  "Staff",
-];
-
-const teamRoles = roles
-  .map((role) => role[0])
-  .filter((name) => name.startsWith("T."));
-
-const managementRoles = [
-  ...adminRoles,
-  ...teamRoles,
-];
-
-const privateVoiceRoles = [
-  "President",
-  "Founder",
-  "Head Admin",
-  "Admin",
-  "Senior Admin",
-  "VIP",
-  "Premium",
-];
-
-// =====================================
-// 4. CHANNEL STRUCTURE
+// 3. CHANNEL STRUCTURE
 // =====================================
 
 const categories = [
@@ -201,7 +196,6 @@ const categories = [
       "admin-meeting",
     ],
   },
-
   {
     name: "Partners",
     access: "member",
@@ -210,7 +204,6 @@ const categories = [
       "🤝・mta-partners",
     ],
   },
-
   {
     name: "Important",
     access: "member",
@@ -228,7 +221,6 @@ const categories = [
       "🎥・content-creators",
     ],
   },
-
   {
     name: "MTA ROLEPLAY",
     access: "member",
@@ -249,7 +241,6 @@ const categories = [
       "🖥️・development-logs",
     ],
   },
-
   {
     name: "Meeting Place",
     access: "member",
@@ -258,7 +249,6 @@ const categories = [
       "Meeting General",
     ],
   },
-
   {
     name: "Private Voice",
     access: "private",
@@ -270,7 +260,6 @@ const categories = [
       "DGST",
     ],
   },
-
   {
     name: "Chilling",
     access: "member",
@@ -282,7 +271,6 @@ const categories = [
       "🔊・Voice 4",
     ],
   },
-
   {
     name: "General",
     access: "member",
@@ -294,7 +282,6 @@ const categories = [
       "❓・questions",
     ],
   },
-
   {
     name: "Contact Support",
     access: "member",
@@ -307,7 +294,6 @@ const categories = [
       "💡・Support Room 2",
     ],
   },
-
   {
     name: "Sleeping",
     access: "member",
@@ -316,10 +302,6 @@ const categories = [
     ],
   },
 ];
-
-// =====================================
-// 5. READ ONLY CHANNELS
-// =====================================
 
 const readOnlyChannels = [
   "🌍・about-us",
@@ -337,7 +319,7 @@ const readOnlyChannels = [
 ];
 
 // =====================================
-// 6. VOICE CHANNEL CHECK
+// 4. VOICE CHANNEL CHECK
 // =====================================
 
 function isVoiceChannel(name) {
@@ -354,7 +336,7 @@ function isVoiceChannel(name) {
 }
 
 // =====================================
-// 7. PERMISSIONS
+// 5. PERMISSIONS
 // =====================================
 
 function makeOverwrites(guild, botId, access, roleMap) {
@@ -380,13 +362,9 @@ function makeOverwrites(guild, botId, access, roleMap) {
 
   if (access === "member") {
     allowedRoles = ["Member"];
-  }
-
-  if (access === "staff") {
+  } else if (access === "staff") {
     allowedRoles = managementRoles;
-  }
-
-  if (access === "private") {
+  } else if (access === "private") {
     allowedRoles = privateVoiceRoles;
   }
 
@@ -411,30 +389,187 @@ function makeOverwrites(guild, botId, access, roleMap) {
 }
 
 // =====================================
-// 8. REBUILD SERVER
+// 6. CREATE ROLES
+// =====================================
+
+async function createRoles(guild) {
+  const roleMap = new Map();
+
+  for (const [name, color] of roles) {
+    const role = await guild.roles.create({
+      name,
+      color,
+      permissions: getRolePermissions(name),
+      mentionable: false,
+      hoist: adminRoles.includes(name),
+      reason: "MTA RP server setup",
+    });
+
+    roleMap.set(name, role);
+  }
+
+  // President at the top, Bots at the bottom.
+  // Newly created roles are below the bot's own role.
+  const positions = roles.map(([name], index) => ({
+    role: roleMap.get(name).id,
+    position: roles.length - index,
+  }));
+
+  await guild.roles.setPositions(positions);
+
+  return roleMap;
+}
+
+// =====================================
+// 7. CREATE VERIFICATION
+// =====================================
+
+async function createVerification(guild, botId, roleMap) {
+  const verifyCategory = await guild.channels.create({
+    name: "START HERE",
+    type: ChannelType.GuildCategory,
+    permissionOverwrites: [
+      {
+        id: guild.roles.everyone.id,
+        deny: [F.ViewChannel],
+      },
+      {
+        id: botId,
+        allow: [
+          F.ViewChannel,
+          F.SendMessages,
+          F.ReadMessageHistory,
+          F.ManageChannels,
+        ],
+      },
+    ],
+  });
+
+  const verifyChannel = await guild.channels.create({
+    name: "✅・verify",
+    type: ChannelType.GuildText,
+    parent: verifyCategory.id,
+    permissionOverwrites: [
+      {
+        id: guild.roles.everyone.id,
+        allow: [
+          F.ViewChannel,
+          F.ReadMessageHistory,
+        ],
+        deny: [F.SendMessages],
+      },
+      {
+        id: botId,
+        allow: [
+          F.ViewChannel,
+          F.SendMessages,
+          F.ReadMessageHistory,
+        ],
+      },
+      {
+        id: roleMap.get("Member").id,
+        allow: [
+          F.ViewChannel,
+          F.ReadMessageHistory,
+        ],
+        deny: [F.SendMessages],
+      },
+    ],
+  });
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("mta_verify_member")
+      .setLabel("Verify / Get Member")
+      .setEmoji("✅")
+      .setStyle(ButtonStyle.Success)
+  );
+
+  await verifyChannel.send({
+    content:
+      "Welcome to our MTA Roleplay community!\n\n" +
+      "Click the button below to verify and receive the Member role.",
+    components: [row],
+  });
+}
+
+// =====================================
+// 8. CREATE ALL CATEGORIES
+// =====================================
+
+async function createCategories(guild, botId, roleMap) {
+  for (const categoryData of categories) {
+    const category = await guild.channels.create({
+      name: categoryData.name,
+      type: ChannelType.GuildCategory,
+      permissionOverwrites: makeOverwrites(
+        guild,
+        botId,
+        categoryData.access,
+        roleMap
+      ),
+      reason: "MTA RP server setup",
+    });
+
+    for (const channelName of categoryData.channels) {
+      const voice = isVoiceChannel(channelName);
+      const channelOverwrites = [];
+
+      if (
+        !voice &&
+        readOnlyChannels.includes(channelName)
+      ) {
+        channelOverwrites.push({
+          id: roleMap.get("Member").id,
+          deny: [F.SendMessages],
+          allow: [
+            F.ViewChannel,
+            F.ReadMessageHistory,
+          ],
+        });
+      }
+
+      if (
+        categoryData.name === "Administration" &&
+        channelName.includes("logs")
+      ) {
+        for (const teamName of teamRoles) {
+          channelOverwrites.push({
+            id: roleMap.get(teamName).id,
+            deny: [F.ViewChannel],
+          });
+        }
+      }
+
+      await guild.channels.create({
+        name: channelName,
+        type: voice
+          ? ChannelType.GuildVoice
+          : ChannelType.GuildText,
+        parent: category.id,
+        permissionOverwrites: channelOverwrites,
+        reason: "MTA RP server setup",
+      });
+    }
+  }
+}
+
+// =====================================
+// 9. REBUILD SERVER
 // =====================================
 
 async function rebuildServer(guild, statusMessage, preserveChannelId) {
   const botMember = await guild.members.fetchMe();
 
-  if (!botMember.permissions.has(F.ManageChannels)) {
-    throw new Error("Bot needs Manage Channels permission.");
-  }
-
-  if (!botMember.permissions.has(F.ManageRoles)) {
-    throw new Error("Bot needs Manage Roles permission.");
-  }
-
-  // Check role hierarchy BEFORE deleting anything.
-  if (botMember.roles.highest.position <= roles.length) {
+  if (!botMember.permissions.has(F.Administrator)) {
     throw new Error(
-      "Move the bot's highest role above position 40, then try again."
+      "The bot needs Administrator permission."
     );
   }
 
   await statusMessage.edit("⏳ Preparing server...");
 
-  // Protect roles assigned to bot accounts.
+  // Fetch members to identify roles assigned to bots.
   await guild.members.fetch();
 
   const protectedRoleIds = new Set();
@@ -456,7 +591,7 @@ async function rebuildServer(guild, statusMessage, preserveChannelId) {
   const oldChannels = [...guild.channels.cache.values()];
 
   for (const channel of oldChannels) {
-    // IMPORTANT: Never delete the confirmation channel.
+    // Preserve the channel containing the confirmation message.
     if (channel.id === preserveChannelId) continue;
 
     try {
@@ -501,109 +636,26 @@ async function rebuildServer(guild, statusMessage, preserveChannelId) {
   }
 
   // =====================================
-  // CREATE 40 ROLES
+  // CREATE NEW ROLES
   // =====================================
 
   await statusMessage.edit("⏳ Creating 40 roles...");
 
-  const roleMap = new Map();
+  const roleMap = await createRoles(guild);
 
-  for (const [name, color] of roles) {
-    const role = await guild.roles.create({
-      name,
-      color,
-      permissions: getRolePermissions(name),
-      mentionable: false,
-      hoist: adminRoles.includes(name),
-      reason: "MTA RP server setup",
-    });
-
-    roleMap.set(name, role);
-  }
-
-  // President highest, Bots lowest.
-  const positions = roles.map(([name], index) => ({
-    role: roleMap.get(name).id,
-    position: roles.length - index,
-  }));
-
-  await guild.roles.setPositions(positions);
-
-  // Refresh bot member after role changes.
   const refreshedBot = await guild.members.fetchMe();
 
   // =====================================
   // CREATE VERIFICATION
   // =====================================
 
-  await statusMessage.edit("⏳ Creating verification system...");
+  await statusMessage.edit("⏳ Creating verification...");
 
-  const verifyCategory = await guild.channels.create({
-    name: "START HERE",
-    type: ChannelType.GuildCategory,
-    permissionOverwrites: [
-      {
-        id: guild.roles.everyone.id,
-        deny: [F.ViewChannel],
-      },
-      {
-        id: refreshedBot.id,
-        allow: [
-          F.ViewChannel,
-          F.SendMessages,
-          F.ReadMessageHistory,
-          F.ManageChannels,
-        ],
-      },
-    ],
-  });
-
-  const verifyChannel = await guild.channels.create({
-    name: "✅・verify",
-    type: ChannelType.GuildText,
-    parent: verifyCategory.id,
-    permissionOverwrites: [
-      {
-        id: guild.roles.everyone.id,
-        allow: [
-          F.ViewChannel,
-          F.ReadMessageHistory,
-        ],
-        deny: [F.SendMessages],
-      },
-      {
-        id: refreshedBot.id,
-        allow: [
-          F.ViewChannel,
-          F.SendMessages,
-          F.ReadMessageHistory,
-        ],
-      },
-      {
-        id: roleMap.get("Member").id,
-        allow: [
-          F.ViewChannel,
-          F.ReadMessageHistory,
-        ],
-        deny: [F.SendMessages],
-      },
-    ],
-  });
-
-  const verifyRow = new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId("mta_verify_member")
-      .setLabel("Verify / Get Member")
-      .setEmoji("✅")
-      .setStyle(ButtonStyle.Success)
+  await createVerification(
+    guild,
+    refreshedBot.id,
+    roleMap
   );
-
-  await verifyChannel.send({
-    content:
-      "Welcome to our MTA Roleplay community!\n\n" +
-      "Click the button below to verify and receive the Member role.",
-    components: [verifyRow],
-  });
 
   // =====================================
   // CREATE CATEGORIES AND CHANNELS
@@ -611,75 +663,23 @@ async function rebuildServer(guild, statusMessage, preserveChannelId) {
 
   await statusMessage.edit("⏳ Creating categories and channels...");
 
-  for (const categoryData of categories) {
-    const category = await guild.channels.create({
-      name: categoryData.name,
-      type: ChannelType.GuildCategory,
-      permissionOverwrites: makeOverwrites(
-        guild,
-        refreshedBot.id,
-        categoryData.access,
-        roleMap
-      ),
-      reason: "MTA RP server setup",
-    });
+  await createCategories(
+    guild,
+    refreshedBot.id,
+    roleMap
+  );
 
-    for (const channelName of categoryData.channels) {
-      const voice = isVoiceChannel(channelName);
-
-      const channelOverwrites = [];
-
-      // Read-only text channels.
-      if (
-        !voice &&
-        readOnlyChannels.includes(channelName)
-      ) {
-        channelOverwrites.push({
-          id: roleMap.get("Member").id,
-          deny: [F.SendMessages],
-          allow: [
-            F.ViewChannel,
-            F.ReadMessageHistory,
-          ],
-        });
-      }
-
-      // Logs are only visible to administration roles.
-      if (
-        categoryData.name === "Administration" &&
-        channelName.includes("logs")
-      ) {
-        for (const teamName of teamRoles) {
-          channelOverwrites.push({
-            id: roleMap.get(teamName).id,
-            deny: [F.ViewChannel],
-          });
-        }
-      }
-
-      await guild.channels.create({
-        name: channelName,
-        type: voice
-          ? ChannelType.GuildVoice
-          : ChannelType.GuildText,
-        parent: category.id,
-        permissionOverwrites: channelOverwrites,
-        reason: "MTA RP server setup",
-      });
-    }
-  }
-
-  return roleMap;
+  return true;
 }
 
 // =====================================
-// 9. BUTTON INTERACTIONS
+// 10. BUTTON INTERACTIONS
 // =====================================
 
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isButton()) return;
 
-  // VERIFY BUTTON
+  // VERIFY
   if (interaction.customId === "mta_verify_member") {
     if (!interaction.guild) return;
 
@@ -726,7 +726,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     return;
   }
 
-  // CONFIRM REBUILD
+  // CONFIRM
   if (interaction.customId === "mta_restore_confirm") {
     if (interaction.user.id !== OWNER_ID) {
       return interaction.reply({
@@ -761,7 +761,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
           components: [],
         });
       } catch (editError) {
-        console.error("Could not update status message:", editError);
+        console.error("Status update error:", editError);
       }
     }
 
@@ -785,13 +785,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
 });
 
 // =====================================
-// 10. RESTORE COMMAND
+// 11. RESTORE COMMAND
 // =====================================
 
 client.on(Events.MessageCreate, async (message) => {
   if (message.author.bot || !message.guild) return;
 
-  if (message.content.trim() !== `${PREFIX}restore`) return;
+  if (message.content.trim() !== PREFIX) return;
 
   if (message.author.id !== OWNER_ID) {
     return message.reply(
@@ -802,18 +802,9 @@ client.on(Events.MessageCreate, async (message) => {
   try {
     const botMember = await message.guild.members.fetchMe();
 
-    if (
-      !botMember.permissions.has(F.ManageChannels) ||
-      !botMember.permissions.has(F.ManageRoles)
-    ) {
+    if (!botMember.permissions.has(F.Administrator)) {
       return message.reply(
-        "❌ Bot needs Manage Channels and Manage Roles."
-      );
-    }
-
-    if (botMember.roles.highest.position <= roles.length) {
-      return message.reply(
-        "❌ Move the bot's highest role above position 40 before rebuilding."
+        "❌ The bot needs Administrator permission."
       );
     }
 
@@ -848,7 +839,7 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 // =====================================
-// 11. BOT READY
+// 12. BOT READY
 // =====================================
 
 client.once(Events.ClientReady, () => {
@@ -857,7 +848,7 @@ client.once(Events.ClientReady, () => {
 });
 
 // =====================================
-// 12. START BOT
+// 13. START BOT
 // =====================================
 
 if (!process.env.TOKEN || !OWNER_ID) {
@@ -868,6 +859,7 @@ if (!process.env.TOKEN || !OWNER_ID) {
 client.login(process.env.TOKEN).catch((error) => {
   console.error("Login error:", error);
 });
+
 
 
 
