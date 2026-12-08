@@ -2,240 +2,561 @@
 
 
 
+
 const {
   Client,
   GatewayIntentBits,
   ChannelType,
   PermissionsBitField,
-} = require('discord.js');
+  PermissionFlagsBits
+} = require("discord.js");
 
-const TOKEN = 'YOUR_BOT_TOKEN';
-const GUILD_ID = 'YOUR_SERVER_ID';
-const PREFIX = '!';
+require("dotenv").config();
+
+// ==========================================
+// CONFIGURATION
+// ==========================================
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
-  ],
+    GatewayIntentBits.GuildMembers
+  ]
 });
 
-// رولات الإدارة في الأعلى، ومن بعدها القطاعات واللاعبين
-const RP_ROLES = [
-  { name: '👑 Founder', color: '#E74C3C', hoist: true, admin: true },
-  { name: '💼 Co-Owner', color: '#E67E22', hoist: true, admin: true },
-  { name: '💻 RP Developer', color: '#9B59B6', hoist: true, admin: false },
-  { name: '🛡️ Head Admin', color: '#C0392B', hoist: true, admin: false },
-  { name: '👮 Admin', color: '#F1C40F', hoist: true, admin: false },
-  { name: '🎧 Support / IC Help', color: '#1ABC9C', hoist: true, admin: false },
+const PREFIX = "!";
+const OWNER_ID = process.env.OWNER_ID;
 
-  { name: '🚓 Police Chief', color: '#1F618D', hoist: true, admin: false },
-  { name: '🚔 Police Officer', color: '#2980B9', hoist: true, admin: false },
-  { name: '🏥 EMS / Doctor', color: '#E74C3C', hoist: true, admin: false },
-  { name: '⚖️ Judge / Lawyer', color: '#D4AC0D', hoist: true, admin: false },
-  { name: '🔫 Gang Leader', color: '#8E44AD', hoist: true, admin: false },
-  { name: '💎 VIP Citizen', color: '#F39C12', hoist: true, admin: false },
-  { name: '🪪 Whitelisted / Citizen', color: '#2ECC71', hoist: true, admin: false },
-  { name: '👤 Visitor', color: '#95A5A6', hoist: false, admin: false },
+// ==========================================
+// ROLES
+// ==========================================
+
+const ROLES = [
+  { name: "Founder", color: "#FF0000", admin: true },
+  { name: "Owner", color: "#E74C3C" },
+  { name: "Co Owner", color: "#FF4500" },
+  { name: "Management", color: "#9B59B6" },
+  { name: "Head Admin", color: "#E67E22" },
+  { name: "Admin", color: "#E74C3C" },
+  { name: "Senior Moderator", color: "#3498DB" },
+  { name: "Moderator", color: "#2980B9" },
+  { name: "Trial Moderator", color: "#1ABC9C" },
+  { name: "Support Team", color: "#2ECC71" },
+  { name: "Developer", color: "#00BFFF" },
+  { name: "Staff", color: "#8E44AD" },
+  { name: "Content Creator", color: "#F1C40F" },
+  { name: "Partner", color: "#E91E63" },
+  { name: "Booster", color: "#FF73FA" },
+  { name: "Whitelisted", color: "#16A085" },
+  { name: "Member", color: "#95A5A6" },
+  { name: "Police Department", color: "#2980B9" },
+  { name: "Medic Department", color: "#E84393" },
+  { name: "Mechanic", color: "#F39C12" },
+  { name: "T.S.O", color: "#34495E" },
+  { name: "Gang Leader", color: "#C0392B" },
+  { name: "Vagos", color: "#F1C40F" },
+  { name: "Red Alpha", color: "#C0392B" },
+  { name: "Muted", color: "#555555" }
 ];
 
-// رومات الإدارة أولاً في الأعلى، ومن بعدها باقي الفئات
-const RP_CATEGORIES = [
-  {
-    name: '🛡️ STAFF & LOGS',
-    privateStaff: true,
-    textChannels: [
-      '💬・staff-chat',
-      '📢・staff-announcements',
-      '📝・rp-punishments',
-      '📊・server-logs',
-    ],
-    voiceChannels: ['🔊・Admin Room', '🔊・Staff Meeting'],
-  },
-  {
-    name: '🏛️ CITY INFO & RULES',
-    privateStaff: false,
-    textChannels: [
-      '👋・city-welcome',
-      '📜・rp-rules',
-      '📢・city-news',
-      '🔄・patch-notes',
-      '🔗・connect-server',
-    ],
-    voiceChannels: [],
-  },
-  {
-    name: '🏙️ CITY SQUARE (IC / OOC)',
-    privateStaff: false,
-    textChannels: [
-      '💬・ooc-chat',
-      '📱・twitter-ic',
-      '📰・classifieds-ads',
-      '📸・city-gallery',
-      '💡・city-suggestions',
-    ],
-    voiceChannels: [],
-  },
-  {
-    name: '📋 APPLICATIONS & SUPPORT',
-    privateStaff: false,
-    textChannels: [
-      '🪪・whitelist-apply',
-      '💼・job-applications',
-      '📩・open-ticket',
-      '🐛・bug-reports',
-      '⚖️・ban-appeals',
-    ],
-    voiceChannels: [],
-  },
-  {
-    name: '🚨 FACTIONS & GANGS',
-    privateStaff: false,
-    textChannels: [
-      '🚓・lapd-hq',
-      '🏥・ems-hospital',
-      '⚖️・justice-court',
-      '🔫・gang-territory',
-      '🛒・black-market',
-    ],
-    voiceChannels: [],
-  },
-  {
-    name: '🔊 CITY VOICE',
-    privateStaff: false,
-    textChannels: [],
-    voiceChannels: [
-      '🔊・City Plaza 1',
-      '🔊・City Plaza 2',
-      '🚓・Police Radio',
-      '🏥・EMS Dispatch',
-      '⏳・Support Waiting',
-    ],
-  },
+// ==========================================
+// PERMISSIONS
+// ==========================================
+
+const STAFF = [
+  "Founder",
+  "Owner",
+  "Co Owner",
+  "Management",
+  "Head Admin",
+  "Admin",
+  "Senior Moderator",
+  "Moderator",
+  "Developer",
+  "Staff"
 ];
 
-client.once('ready', () => {
-  console.log(`✅ RP Setup Bot ready as ${client.user.tag} — use ${PREFIX}setup`);
-});
+function getOverwrites(guild, roleMap, allowedRoles = []) {
+  const overwrites = [
+    {
+      id: guild.roles.everyone.id,
+      deny: [PermissionFlagsBits.ViewChannel]
+    }
+  ];
 
-client.on('messageCreate', async (message) => {
-  if (message.author.bot || !message.guild) return;
-  if (GUILD_ID && message.guild.id !== GUILD_ID) return;
-  if (!message.content.startsWith(PREFIX)) return;
+  const access = [...new Set([...STAFF, ...allowedRoles])];
 
-  const args = message.content.slice(PREFIX.length).trim().split(/\s+/);
-  const cmd = args.shift()?.toLowerCase();
-  if (cmd !== 'setup') return;
+  for (const name of access) {
+    const role = roleMap[name];
+    if (!role) continue;
 
-  if (!message.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-    return message.reply('❌ خاصك صلاحية **Administrator** باش تنفذ هاد الأمر.');
+    overwrites.push({
+      id: role.id,
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.Connect,
+        PermissionFlagsBits.Speak
+      ]
+    });
   }
 
-  const msg = await message.reply('⏳ جاري إنشاء رومات الإدارة في الأعلى وباقي الرولات والرومات...');
+  return overwrites;
+}
 
-  try {
-    const guild = message.guild;
-    const roleMap = new Map();
+// ==========================================
+// SERVER STRUCTURE
+// ==========================================
 
-    // 1. إنشاء الرولات
-    for (const r of RP_ROLES) {
-      let existing = guild.roles.cache.find((x) => x.name === r.name);
-      if (!existing) {
-        existing = await guild.roles.create({
-          name: r.name,
-          color: r.color,
-          hoist: r.hoist,
-          permissions: r.admin ? [PermissionsBitField.Flags.Administrator] : [],
-          reason: 'MTA:SA Roleplay Setup',
-        });
-      }
-      roleMap.set(r.name, existing);
+const CATEGORIES = [
+
+  // ADMINISTRATION - FIRST
+  {
+    name: "Administration",
+    private: true,
+    channels: [
+      ["staff-chat", "text"],
+      ["staff-management", "text"],
+      ["staff-announcement", "text"],
+      ["staff-commands", "text"],
+      ["admin-logs", "text"],
+      ["mod-logs", "text"],
+      ["security-logs", "text"],
+      ["message-logs", "text"],
+      ["voice-logs", "text"],
+      ["member-logs", "text"],
+      ["reports", "text"],
+      ["staff-application", "text"],
+      ["admin-meeting", "voice"]
+    ]
+  },
+
+  {
+    name: "Partners",
+    channels: [
+      ["🤝・apex-store", "text"],
+      ["🤝・samp-unity", "text"]
+    ]
+  },
+
+  {
+    name: "Important",
+    channels: [
+      ["🌍・about-us", "text"],
+      ["📢・announcement", "text"],
+      ["🔮・supporters", "text"],
+      ["🍀・pick-a-role", "text"],
+      ["📚・rules-rp", "text"],
+      ["📕・discord-rules", "text"],
+      ["⚖️・rules-punishments", "text"],
+      ["🎁・giveaways", "text"],
+      ["🏛️・apply-staff", "text"],
+      ["📁・alpha-archive", "text"],
+      ["🎥・content-creator", "text"]
+    ]
+  },
+
+  {
+    name: "Meeting Place",
+    channels: [
+      ["📡・chat-meeting", "text"],
+      ["Meeting General", "voice"]
+    ]
+  },
+
+  {
+    name: "Private Voice",
+    private: true,
+    channels: [
+      ["✨・Very Important People", "voice"],
+      ["🏡・Family 1", "voice"],
+      ["🏡・Family 2", "voice"],
+      ["🏡・Family 3", "voice"],
+      ["DGST", "voice"]
+    ]
+  },
+
+  {
+    name: "Chilling",
+    channels: [
+      ["⚠️・Join To Make Your Voice", "voice"],
+      ["🔊・Voice 1", "voice"],
+      ["🔊・Voice 2", "voice"],
+      ["🔊・Voice 3", "voice"],
+      ["🔊・Voice 4", "voice"]
+    ]
+  },
+
+  {
+    name: "General",
+    channels: [
+      ["💬・dardacha", "text"],
+      ["🤖・command", "text"],
+      ["📸・media", "text"],
+      ["💡・suggestions", "text"]
+    ]
+  },
+
+  {
+    name: "Contact Support",
+    channels: [
+      ["🛑・banned", "text"],
+      ["🛑・wanted", "text"],
+      ["🎫・ticket", "text"],
+      ["📞・Waiting Help", "voice"],
+      ["💡・Find Solution 1", "voice"],
+      ["💡・Find Solution 2", "voice"]
+    ]
+  },
+
+  {
+    name: "ROLEPLAY PLACE",
+    channels: [
+      ["🔔・announce-rp", "text"],
+      ["🔄・server-stats", "text"],
+      ["🗺️・safe-zone", "text"],
+      ["📌・connect", "text"],
+      ["🎊・event-idea", "text"],
+      ["🖼️・pictures", "text"],
+      ["🖥️・dev-logs", "text"],
+      ["get-my-role", "text"]
+    ]
+  },
+
+  {
+    name: "Police Department",
+    private: true,
+    access: ["Police Department"],
+    channels: [
+      ["👮・Radio", "voice"],
+      ["police-chat", "text"],
+      ["police-announcements", "text"]
+    ]
+  },
+
+  {
+    name: "Medic Department",
+    private: true,
+    access: ["Medic Department"],
+    channels: [
+      ["🚑・Ems VC", "voice"],
+      ["ems-chat", "text"]
+    ]
+  },
+
+  {
+    name: "Mechanic",
+    private: true,
+    access: ["Mechanic"],
+    channels: [
+      ["🔧・Mechanic VC", "voice"],
+      ["mechanic-chat", "text"]
+    ]
+  },
+
+  {
+    name: "T.S.O",
+    private: true,
+    access: ["T.S.O"],
+    channels: [
+      ["📄・tso VC", "voice"],
+      ["tso-chat", "text"]
+    ]
+  },
+
+  {
+    name: "Dashboard Illegal",
+    private: true,
+    access: ["Gang Leader"],
+    channels: [
+      ["📢・announce-illegal", "text"],
+      ["📜・rules-illegal", "text"],
+      ["🛑・gang-warn", "text"],
+      ["📬・brakage-request", "text"],
+      ["📜・alpha-gangs", "text"],
+      ["💬・chat-illegal", "text"],
+      ["💵・task-gang", "text"]
+    ]
+  },
+
+  {
+    name: "Gangs Place",
+    private: true,
+    access: ["Vagos", "Red Alpha"],
+    channels: [
+      ["🟡・Vagos", "voice"],
+      ["🔴・Red Alpha", "voice"]
+    ]
+  },
+
+  {
+    name: "Sleeping",
+    channels: [
+      ["😴・AFK", "voice"]
+    ]
+  },
+
+  {
+    name: "KAWALIS",
+    private: true,
+    channels: [
+      ["✨・Red Alpha Room", "voice"]
+    ]
+  }
+];
+
+// ==========================================
+// CREATE ALL ROLES
+// ==========================================
+
+async function createAllRoles(guild) {
+  const roleMap = {};
+
+  for (const data of ROLES) {
+    const role = await guild.roles.create({
+      name: data.name,
+      color: data.color,
+      permissions: data.admin
+        ? [PermissionFlagsBits.Administrator]
+        : [],
+      hoist: [
+        "Founder",
+        "Owner",
+        "Co Owner",
+        "Management",
+        "Head Admin",
+        "Admin",
+        "Moderator",
+        "Police Department",
+        "Medic Department",
+        "Mechanic"
+      ].includes(data.name),
+      mentionable: true,
+      reason: "Alpha Roleplay rebuild"
+    });
+
+    roleMap[data.name] = role;
+  }
+
+  // Arrange role hierarchy
+  const positions = Object.keys(roleMap).map((name, index) => ({
+    role: roleMap[name].id,
+    position: ROLES.length - index
+  }));
+
+  await guild.roles.setPositions(positions);
+
+  return roleMap;
+}
+
+// ==========================================
+// CREATE ALL CATEGORIES AND CHANNELS
+// ==========================================
+
+async function createAllChannels(guild, roleMap) {
+  for (const data of CATEGORIES) {
+
+    let overwrites = [];
+
+    if (data.private) {
+      overwrites = getOverwrites(
+        guild,
+        roleMap,
+        data.access || []
+      );
     }
 
-    // 2. ترتيب رولات الإدارة في الأعلى
-    const botMember = await guild.members.fetchMe();
-    const maxAllowedPosition = Math.max(1, botMember.roles.highest.position - 1);
+    const category = await guild.channels.create({
+      name: data.name,
+      type: ChannelType.GuildCategory,
+      permissionOverwrites: overwrites,
+      reason: "Alpha Roleplay rebuild"
+    });
 
-    const orderedRoles = RP_ROLES
-      .map((r) => roleMap.get(r.name))
-      .filter(Boolean);
+    for (const [name, type] of data.channels) {
 
-    const positionUpdates = orderedRoles.map((role, index) => ({
-      role,
-      position: Math.max(1, maxAllowedPosition - index),
-    }));
-
-    if (positionUpdates.length > 0) {
-      await guild.roles.setPositions(positionUpdates);
-    }
-
-    // 3. إنشاء الفئات والرومات بالترتيب (رومات الإدارة أولاً في الأعلى)
-    const staffList = [
-      '👑 Founder',
-      '💼 Co-Owner',
-      '💻 RP Developer',
-      '🛡️ Head Admin',
-      '👮 Admin',
-      '🎧 Support / IC Help',
-    ];
-
-    for (const cat of RP_CATEGORIES) {
-      const overwrites = [];
-
-      if (cat.privateStaff) {
-        overwrites.push({
-          id: guild.roles.everyone.id,
-          deny: [PermissionsBitField.Flags.ViewChannel],
-        });
-        for (const sName of staffList) {
-          const sRole = roleMap.get(sName);
-          if (sRole) {
-            overwrites.push({
-              id: sRole.id,
-              allow: [
-                PermissionsBitField.Flags.ViewChannel,
-                PermissionsBitField.Flags.SendMessages,
-                PermissionsBitField.Flags.Connect,
-              ],
-            });
-          }
-        }
-      }
-
-      const category = await guild.channels.create({
-        name: cat.name,
-        type: ChannelType.GuildCategory,
-        permissionOverwrites: overwrites,
+      const channel = await guild.channels.create({
+        name,
+        type: type === "voice"
+          ? ChannelType.GuildVoice
+          : ChannelType.GuildText,
+        parent: category.id,
+        reason: "Alpha Roleplay rebuild"
       });
 
-      for (const tName of cat.textChannels) {
-        await guild.channels.create({
-          name: tName,
-          type: ChannelType.GuildText,
-          parent: category.id,
-          permissionOverwrites: overwrites,
-        });
-      }
-
-      for (const vName of cat.voiceChannels) {
-        await guild.channels.create({
-          name: vName,
-          type: ChannelType.GuildVoice,
-          parent: category.id,
-          permissionOverwrites: overwrites,
-        });
+      if (data.private) {
+        await channel.lockPermissions();
       }
     }
 
-    await msg.edit('✅ تم إنشاء رومات الإدارة في الأعلى وجميع رولات ورومات السيرفر بنجاح!');
-  } catch (err) {
-    console.error(err);
-    await msg.edit('❌ وقع خطأ. تأكد أن رول البوت فالأعلى فالسيرفر وعندو Administrator.');
+    console.log(`Created category: ${data.name}`);
+  }
+}
+
+// ==========================================
+// DELETE OLD SERVER STRUCTURE
+// ==========================================
+
+async function deleteOldStructure(guild) {
+  const botMember = await guild.members.fetchMe();
+
+  // Fetch all channels
+  const channels = await guild.channels.fetch();
+
+  // Delete normal channels first
+  for (const channel of channels.values()) {
+    if (!channel) continue;
+    if (channel.type === ChannelType.GuildCategory) continue;
+
+    await channel.delete("Alpha Roleplay full rebuild");
+  }
+
+  // Delete categories
+  const categories = await guild.channels.fetch();
+
+  for (const channel of categories.values()) {
+    if (!channel) continue;
+    if (channel.type !== ChannelType.GuildCategory) continue;
+
+    await channel.delete("Alpha Roleplay full rebuild");
+  }
+
+  // Delete old roles
+  const roles = await guild.roles.fetch();
+
+  for (const role of roles.values()) {
+    if (
+      role.id === guild.id ||
+      role.managed ||
+      role.position >= botMember.roles.highest.position
+    ) continue;
+
+    await role.delete("Alpha Roleplay full rebuild");
+  }
+}
+
+// ==========================================
+// SINGLE COMMAND: !restore
+// ==========================================
+
+client.on("messageCreate", async message => {
+  if (!message.guild || message.author.bot) return;
+
+  if (message.content.trim().toLowerCase() !== "!restore") {
+    return;
+  }
+
+  // Only configured owner
+  if (!OWNER_ID || message.author.id !== OWNER_ID) {
+    return message.reply("❌ Only the bot owner can use this command.");
+  }
+
+  const guild = message.guild;
+
+  // Check permissions before starting
+  const botMember = await guild.members.fetchMe();
+
+  if (!botMember.permissions.has(PermissionFlagsBits.Administrator)) {
+    return message.reply(
+      "❌ Give the bot Administrator permission first."
+    );
+  }
+
+  // Check bot role hierarchy
+  const highestBotRole = botMember.roles.highest.position;
+  const undeletable = guild.roles.cache.filter(role =>
+    role.id !== guild.id &&
+    !role.managed &&
+    role.position >= highestBotRole
+  );
+
+  if (undeletable.size > 0) {
+    return message.reply(
+      "❌ Move the bot role above all removable server roles first."
+    );
+  }
+
+  // DM must be available because command channel will be deleted
+  try {
+    await message.author.send(
+      `⚠️ Starting full rebuild of **${guild.name}**.`
+    );
+  } catch {
+    return message.reply(
+      "❌ Open your Discord DMs before using this command."
+    );
+  }
+
+  try {
+    console.log("Starting Alpha Roleplay rebuild...");
+
+    await message.reply(
+      "🔄 **Alpha Roleplay rebuild started!** Check your DMs for progress."
+    );
+
+    // 1. DELETE EVERYTHING OLD
+    await deleteOldStructure(guild);
+
+    // 2. CREATE NEW ROLES
+    const roleMap = await createAllRoles(guild);
+
+    // 3. CREATE NEW CHANNELS
+    await createAllChannels(guild, roleMap);
+
+    // 4. SUCCESS
+    await message.author.send(
+      `✅ **${guild.name} rebuilt successfully!**\n\n` +
+      "✔ Old channels deleted\n" +
+      "✔ Old categories deleted\n" +
+      "✔ Old removable roles deleted\n" +
+      "✔ New roles created\n" +
+      "✔ New categories created\n" +
+      "✔ New channels created\n" +
+      "✔ Administration placed at the top\n\n" +
+      "⭐ Alpha Roleplay is ready!"
+    );
+
+    console.log("Alpha Roleplay rebuild completed!");
+
+  } catch (error) {
+    console.error("REBUILD ERROR:", error);
+
+    try {
+      await message.author.send(
+        "❌ **Rebuild stopped!**\n\n" +
+        "Check the terminal for the error. " +
+        "Some old channels may already be deleted."
+      );
+    } catch {}
   }
 });
 
-client.login(TOKEN);
+// ==========================================
+// READY
+// ==========================================
+
+client.once("ready", () => {
+  console.log("--------------------------------");
+  console.log(`Bot: ${client.user.tag}`);
+  console.log("Alpha Roleplay System Online");
+  console.log("Command: !restore");
+  console.log("--------------------------------");
+});
+
+// ==========================================
+// LOGIN
+// ==========================================
+
+if (!process.env.TOKEN || !OWNER_ID) {
+  console.error("Missing TOKEN or OWNER_ID in .env");
+  process.exit(1);
+}
+
+client.login(process.env.TOKEN);
+
 
 
 
