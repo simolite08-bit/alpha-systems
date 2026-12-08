@@ -4,6 +4,7 @@
 
 
 
+
 require("dotenv").config();
 
 const {
@@ -14,6 +15,7 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  Events,
 } = require("discord.js");
 
 const client = new Client({
@@ -129,14 +131,7 @@ function getRolePermissions(name) {
     ];
   }
 
-  if (["Junior Admin", "Trial Admin"].includes(name)) {
-    return [
-      F.ManageMessages,
-      F.ModerateMembers,
-    ];
-  }
-
-  if (name === "Moderator") {
+  if (["Junior Admin", "Trial Admin", "Moderator"].includes(name)) {
     return [
       F.ManageMessages,
       F.ModerateMembers,
@@ -164,20 +159,11 @@ const adminRoles = [
 ];
 
 const teamRoles = roles
-  .map((r) => r[0])
+  .map((role) => role[0])
   .filter((name) => name.startsWith("T."));
 
 const managementRoles = [
-  "President",
-  "Founder",
-  "Head Admin",
-  "Admin",
-  "Senior Admin",
-  "Junior Admin",
-  "Trial Admin",
-  "Moderator",
-  "Helper",
-  "Staff",
+  ...adminRoles,
   ...teamRoles,
 ];
 
@@ -192,7 +178,7 @@ const privateVoiceRoles = [
 ];
 
 // =====================================
-// 4. SERVER CHANNEL STRUCTURE
+// 4. CHANNEL STRUCTURE
 // =====================================
 
 const categories = [
@@ -332,7 +318,43 @@ const categories = [
 ];
 
 // =====================================
-// 5. PERMISSION OVERWRITES
+// 5. READ ONLY CHANNELS
+// =====================================
+
+const readOnlyChannels = [
+  "🌍・about-us",
+  "📢・announcements",
+  "📚・mta-rules",
+  "📕・discord-rules",
+  "⚖️・punishments",
+  "🔔・server-announcements",
+  "🔄・server-status",
+  "📜・server-information",
+  "📖・server-guide",
+  "🗺️・server-features",
+  "💻・download-mta",
+  "🔄・game-updates",
+];
+
+// =====================================
+// 6. VOICE CHANNEL CHECK
+// =====================================
+
+function isVoiceChannel(name) {
+  return (
+    name === "Meeting General" ||
+    name.includes("Very Important") ||
+    name.includes("Family") ||
+    name === "DGST" ||
+    name.includes("Voice") ||
+    name.includes("Waiting Help") ||
+    name.includes("Support Room") ||
+    name.includes("AFK")
+  );
+}
+
+// =====================================
+// 7. PERMISSIONS
 // =====================================
 
 function makeOverwrites(guild, botId, access, roleMap) {
@@ -348,6 +370,8 @@ function makeOverwrites(guild, botId, access, roleMap) {
         F.ReadMessageHistory,
         F.SendMessages,
         F.ManageChannels,
+        F.Connect,
+        F.Speak,
       ],
     },
   ];
@@ -387,29 +411,10 @@ function makeOverwrites(guild, botId, access, roleMap) {
 }
 
 // =====================================
-// 6. READ-ONLY CHANNELS
+// 8. REBUILD SERVER
 // =====================================
 
-const readOnlyChannels = [
-  "🌍・about-us",
-  "📢・announcements",
-  "📚・mta-rules",
-  "📕・discord-rules",
-  "⚖️・punishments",
-  "🔔・server-announcements",
-  "🔄・server-status",
-  "📜・server-information",
-  "📖・server-guide",
-  "🗺️・server-features",
-  "💻・download-mta",
-  "🔄・game-updates",
-];
-
-// =====================================
-// 7. BUILD SERVER
-// =====================================
-
-async function rebuildServer(guild, statusMessage) {
+async function rebuildServer(guild, statusMessage, preserveChannelId) {
   const botMember = await guild.members.fetchMe();
 
   if (!botMember.permissions.has(F.ManageChannels)) {
@@ -420,7 +425,16 @@ async function rebuildServer(guild, statusMessage) {
     throw new Error("Bot needs Manage Roles permission.");
   }
 
-  // Protect roles assigned to bots, including Xenon.
+  // Check role hierarchy BEFORE deleting anything.
+  if (botMember.roles.highest.position <= roles.length) {
+    throw new Error(
+      "Move the bot's highest role above position 40, then try again."
+    );
+  }
+
+  await statusMessage.edit("⏳ Preparing server...");
+
+  // Protect roles assigned to bot accounts.
   await guild.members.fetch();
 
   const protectedRoleIds = new Set();
@@ -433,25 +447,35 @@ async function rebuildServer(guild, statusMessage) {
     }
   }
 
-  // Save bot's highest role position.
-  const botRoleId = botMember.roles.highest.id;
+  // =====================================
+  // DELETE OLD CHANNELS
+  // =====================================
 
   await statusMessage.edit("⏳ Deleting old channels...");
 
-  // Delete old channels.
   const oldChannels = [...guild.channels.cache.values()];
 
   for (const channel of oldChannels) {
+    // IMPORTANT: Never delete the confirmation channel.
+    if (channel.id === preserveChannelId) continue;
+
     try {
       await channel.delete("MTA RP server rebuild");
     } catch (error) {
-      console.log("Channel skipped:", channel.name, error.message);
+      console.log(
+        "Channel skipped:",
+        channel.name,
+        error.message
+      );
     }
   }
 
-  await statusMessage.edit("⏳ Removing manageable old roles...");
+  // =====================================
+  // DELETE OLD ROLES
+  // =====================================
 
-  // Delete old roles, but protect bot roles and managed roles.
+  await statusMessage.edit("⏳ Removing old roles...");
+
   const oldRoles = await guild.roles.fetch();
 
   for (const role of oldRoles.values()) {
@@ -459,22 +483,29 @@ async function rebuildServer(guild, statusMessage) {
     if (role.managed) continue;
     if (protectedRoleIds.has(role.id)) continue;
 
-    const currentBotMember = await guild.members.fetchMe();
+    const currentBot = await guild.members.fetchMe();
 
-    if (role.position >= currentBotMember.roles.highest.position) {
+    if (role.position >= currentBot.roles.highest.position) {
       continue;
     }
 
     try {
       await role.delete("MTA RP server rebuild");
     } catch (error) {
-      console.log("Role skipped:", role.name, error.message);
+      console.log(
+        "Role skipped:",
+        role.name,
+        error.message
+      );
     }
   }
 
+  // =====================================
+  // CREATE 40 ROLES
+  // =====================================
+
   await statusMessage.edit("⏳ Creating 40 roles...");
 
-  // Create new roles.
   const roleMap = new Map();
 
   for (const [name, color] of roles) {
@@ -490,24 +521,23 @@ async function rebuildServer(guild, statusMessage) {
     roleMap.set(name, role);
   }
 
-  // Put roles in the agreed order below the bot role.
-  const refreshedBot = await guild.members.fetchMe();
-  const topPosition = refreshedBot.roles.highest.position;
-
+  // President highest, Bots lowest.
   const positions = roles.map(([name], index) => ({
     role: roleMap.get(name).id,
-    position: topPosition - index - 1,
+    position: roles.length - index,
   }));
 
-  try {
-    await guild.roles.setPositions(positions);
-  } catch (error) {
-    console.log("Role position warning:", error.message);
-  }
+  await guild.roles.setPositions(positions);
+
+  // Refresh bot member after role changes.
+  const refreshedBot = await guild.members.fetchMe();
+
+  // =====================================
+  // CREATE VERIFICATION
+  // =====================================
 
   await statusMessage.edit("⏳ Creating verification system...");
 
-  // Verification category.
   const verifyCategory = await guild.channels.create({
     name: "START HERE",
     type: ChannelType.GuildCategory,
@@ -517,7 +547,7 @@ async function rebuildServer(guild, statusMessage) {
         deny: [F.ViewChannel],
       },
       {
-        id: botMember.id,
+        id: refreshedBot.id,
         allow: [
           F.ViewChannel,
           F.SendMessages,
@@ -542,7 +572,7 @@ async function rebuildServer(guild, statusMessage) {
         deny: [F.SendMessages],
       },
       {
-        id: botMember.id,
+        id: refreshedBot.id,
         allow: [
           F.ViewChannel,
           F.SendMessages,
@@ -560,7 +590,6 @@ async function rebuildServer(guild, statusMessage) {
     ],
   });
 
-  // Verification message and button.
   const verifyRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId("mta_verify_member")
@@ -571,48 +600,38 @@ async function rebuildServer(guild, statusMessage) {
 
   await verifyChannel.send({
     content:
-      "Welcome to our MTA Roleplay community!\n\nClick the button below to verify and receive the Member role.",
+      "Welcome to our MTA Roleplay community!\n\n" +
+      "Click the button below to verify and receive the Member role.",
     components: [verifyRow],
   });
 
-  await statusMessage.edit("⏳ Creating server categories and channels...");
+  // =====================================
+  // CREATE CATEGORIES AND CHANNELS
+  // =====================================
 
-  // Create all other categories and channels.
+  await statusMessage.edit("⏳ Creating categories and channels...");
+
   for (const categoryData of categories) {
-    const overwrites = makeOverwrites(
-      guild,
-      botMember.id,
-      categoryData.access,
-      roleMap
-    );
-
     const category = await guild.channels.create({
       name: categoryData.name,
       type: ChannelType.GuildCategory,
-      permissionOverwrites: overwrites,
+      permissionOverwrites: makeOverwrites(
+        guild,
+        refreshedBot.id,
+        categoryData.access,
+        roleMap
+      ),
       reason: "MTA RP server setup",
     });
 
     for (const channelName of categoryData.channels) {
-      const isVoice =
-        channelName === "Meeting General" ||
-        channelName.includes("Very Important") ||
-        channelName.includes("Family") ||
-        channelName === "DGST" ||
-        channelName.includes("Voice") ||
-        channelName.includes("Waiting Help") ||
-        channelName.includes("Support Room") ||
-        channelName.includes("AFK");
-
-      const channelType = isVoice
-        ? ChannelType.GuildVoice
-        : ChannelType.GuildText;
+      const voice = isVoiceChannel(channelName);
 
       const channelOverwrites = [];
 
-      // Read-only information channels.
+      // Read-only text channels.
       if (
-        !isVoice &&
+        !voice &&
         readOnlyChannels.includes(channelName)
       ) {
         channelOverwrites.push({
@@ -625,7 +644,7 @@ async function rebuildServer(guild, statusMessage) {
         });
       }
 
-      // Keep logs restricted to administration roles.
+      // Logs are only visible to administration roles.
       if (
         categoryData.name === "Administration" &&
         channelName.includes("logs")
@@ -640,7 +659,9 @@ async function rebuildServer(guild, statusMessage) {
 
       await guild.channels.create({
         name: channelName,
-        type: channelType,
+        type: voice
+          ? ChannelType.GuildVoice
+          : ChannelType.GuildText,
         parent: category.id,
         permissionOverwrites: channelOverwrites,
         reason: "MTA RP server setup",
@@ -652,12 +673,13 @@ async function rebuildServer(guild, statusMessage) {
 }
 
 // =====================================
-// 8. VERIFY BUTTON
+// 9. BUTTON INTERACTIONS
 // =====================================
 
-client.on("interactionCreate", async (interaction) => {
+client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isButton()) return;
 
+  // VERIFY BUTTON
   if (interaction.customId === "mta_verify_member") {
     if (!interaction.guild) return;
 
@@ -700,13 +722,15 @@ client.on("interactionCreate", async (interaction) => {
         });
       }
     }
+
+    return;
   }
 
-  // Rebuild confirmation buttons.
+  // CONFIRM REBUILD
   if (interaction.customId === "mta_restore_confirm") {
     if (interaction.user.id !== OWNER_ID) {
       return interaction.reply({
-        content: "Only the server owner configured in .env can confirm.",
+        content: "Only the configured owner can confirm.",
         ephemeral: true,
       });
     }
@@ -718,7 +742,8 @@ client.on("interactionCreate", async (interaction) => {
     try {
       await rebuildServer(
         interaction.guild,
-        interaction.message
+        interaction.message,
+        interaction.channelId
       );
 
       await interaction.message.edit({
@@ -728,24 +753,31 @@ client.on("interactionCreate", async (interaction) => {
     } catch (error) {
       console.error("REBUILD ERROR:", error);
 
-      await interaction.message.edit({
-        content:
-          "❌ Rebuild error: " +
-          String(error.message).slice(0, 1500),
-        components: [],
-      });
+      try {
+        await interaction.message.edit({
+          content:
+            "❌ Rebuild error:\n" +
+            String(error.message).slice(0, 1500),
+          components: [],
+        });
+      } catch (editError) {
+        console.error("Could not update status message:", editError);
+      }
     }
+
+    return;
   }
 
+  // CANCEL
   if (interaction.customId === "mta_restore_cancel") {
     if (interaction.user.id !== OWNER_ID) {
       return interaction.reply({
-        content: "Only the configured owner can cancel this.",
+        content: "Only the configured owner can cancel.",
         ephemeral: true,
       });
     }
 
-    await interaction.update({
+    return interaction.update({
       content: "❌ Rebuild cancelled. Nothing was changed.",
       components: [],
     });
@@ -753,10 +785,10 @@ client.on("interactionCreate", async (interaction) => {
 });
 
 // =====================================
-// 9. RESTORE COMMAND
+// 10. RESTORE COMMAND
 // =====================================
 
-client.on("messageCreate", async (message) => {
+client.on(Events.MessageCreate, async (message) => {
   if (message.author.bot || !message.guild) return;
 
   if (message.content.trim() !== `${PREFIX}restore`) return;
@@ -767,50 +799,76 @@ client.on("messageCreate", async (message) => {
     );
   }
 
-  const botMember = await message.guild.members.fetchMe();
+  try {
+    const botMember = await message.guild.members.fetchMe();
 
-  if (
-    !botMember.permissions.has(F.ManageChannels) ||
-    !botMember.permissions.has(F.ManageRoles)
-  ) {
-    return message.reply(
-      "❌ Bot needs Manage Channels and Manage Roles."
+    if (
+      !botMember.permissions.has(F.ManageChannels) ||
+      !botMember.permissions.has(F.ManageRoles)
+    ) {
+      return message.reply(
+        "❌ Bot needs Manage Channels and Manage Roles."
+      );
+    }
+
+    if (botMember.roles.highest.position <= roles.length) {
+      return message.reply(
+        "❌ Move the bot's highest role above position 40 before rebuilding."
+      );
+    }
+
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("mta_restore_confirm")
+        .setLabel("Confirm Rebuild")
+        .setStyle(ButtonStyle.Danger),
+
+      new ButtonBuilder()
+        .setCustomId("mta_restore_cancel")
+        .setLabel("Cancel")
+        .setStyle(ButtonStyle.Secondary)
+    );
+
+    await message.reply({
+      content:
+        "⚠️ **MTA ROLEPLAY SERVER REBUILD**\n\n" +
+        "This will delete manageable old channels and roles, " +
+        "then create the new 40 roles, categories, channels and permissions.\n\n" +
+        "The channel containing this confirmation message will be preserved.\n\n" +
+        "**This action cannot be automatically undone.**",
+      components: [row],
+    });
+  } catch (error) {
+    console.error("Command error:", error);
+
+    await message.reply(
+      "❌ Error: " + String(error.message).slice(0, 1000)
     );
   }
-
-  const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId("mta_restore_confirm")
-      .setLabel("Confirm Rebuild")
-      .setStyle(ButtonStyle.Danger),
-
-    new ButtonBuilder()
-      .setCustomId("mta_restore_cancel")
-      .setLabel("Cancel")
-      .setStyle(ButtonStyle.Secondary)
-  );
-
-  await message.reply({
-    content:
-      "⚠️ **MTA ROLEPLAY SERVER REBUILD**\n\n" +
-      "This will delete manageable old channels and roles, " +
-      "then create the new 40 roles, categories, channels and permissions.\n\n" +
-      "Xenon bot roles and other bot-assigned roles will be protected.\n\n" +
-      "**Make a Xenon backup before confirming.**",
-    components: [row],
-  });
 });
 
 // =====================================
-// 10. BOT READY
+// 11. BOT READY
 // =====================================
 
-client.once("clientReady", () => {
+client.once(Events.ClientReady, () => {
   console.log(`✅ Logged in as ${client.user.tag}`);
   console.log("MTA RP setup bot is ready.");
 });
 
-client.login(process.env.TOKEN);
+// =====================================
+// 12. START BOT
+// =====================================
+
+if (!process.env.TOKEN || !OWNER_ID) {
+  console.error("❌ Add TOKEN and OWNER_ID to your .env file.");
+  process.exit(1);
+}
+
+client.login(process.env.TOKEN).catch((error) => {
+  console.error("Login error:", error);
+});
+
 
 
 
